@@ -440,9 +440,9 @@
 }
 .ww-role::after {
   content: ""; position: absolute; right: -40px; bottom: -40px; width: 140px; height: 140px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(156,196,164,0.35), transparent); transition: transform 600ms var(--ease);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent, var(--w-sage)) 26%, transparent), transparent); transition: transform 600ms var(--ease);
 }
-.ww-role-who { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--w-sage); }
+.ww-role-who { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent, var(--w-sage)); }
 .ww-role-line { font-size: 24px; line-height: 1.15; margin: 12px 0 0; }
 .ww-role-detail { margin: 14px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--w-ink-soft); }
 .ww-role.is-lit { background: var(--w-rose); color: #fff8f4; transform: translateY(-6px); box-shadow: 0 30px 60px rgba(29,42,33,0.25); }
@@ -737,7 +737,7 @@
 }
 .ww-site[data-sky="night"] .ww-chapter-art { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 30px 70px rgba(0, 0, 0, 0.45); }
 .ww-site[data-sky="night"] .ww-build-step[data-state="past"] .ww-build-art { filter: saturate(0.5) brightness(0.8); }
-.ww-site[data-sky="night"] .ww-role::after { background: radial-gradient(closest-side, rgba(156, 196, 164, 0.14), transparent); }
+.ww-site[data-sky="night"] .ww-role::after { background: radial-gradient(closest-side, color-mix(in srgb, var(--w-rose) 16%, transparent), transparent); }
 @media (max-width: 420px) {
   .ww-header-end { gap: 10px; }
   .ww-brand { gap: 8px; font-size: 15px; white-space: nowrap; }
@@ -752,7 +752,7 @@
 .ww-sign-glow {
   position: absolute; left: 10%; top: -16%; width: 80%; height: 66%; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--sec-glow) 60%, transparent), transparent);
-  filter: blur(6px); opacity: 0; transition: opacity 1.2s ease 3.3s;
+  filter: blur(6px); opacity: 0; transition: opacity 1.2s ease 5.5s;
 }
 .ww-sign-wrap:has(.is-signed) .ww-sign-glow { opacity: 1; }
 .ww-sign .s { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
@@ -973,3 +973,26 @@
 .ww-site[data-sky="night"] .ww-role.is-lit .ww-role-detail { color: rgba(42, 29, 33, 0.82); }
 .ww-site[data-sky="night"] .ww-role-timer { background: rgba(42, 29, 33, 0.18); }
 .ww-site[data-sky="night"] .ww-role-timer::after { background: rgba(42, 29, 33, 0.7); }
+
+/* once it's written, a breath, then the outer arms of the two Ws lift and
+   give a little wave, like the two of them cheering hand in hand; then the
+   glow comes up behind the flowers (browsers that can't animate a path's
+   shape simply skip the wave) */
+.ww-sign.is-signed .s-left { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both, ww-cheer-l 1.5s ease-in-out 4.05s both; }
+.ww-sign.is-signed .s-right { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both, ww-cheer-r 1.5s ease-in-out 4.05s both; }
+@keyframes ww-cheer-l {
+  0% { d: path("M 92 330 Q 158.5 615 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  25% { d: path("M 104 196 Q 112 590 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
+  42% { d: path("M 74 214 Q 104 600 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
+  58% { d: path("M 108 204 Q 114 594 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
+  74% { d: path("M 84 220 Q 108 600 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
+  100% { d: path("M 92 330 Q 158.5 615 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
+}
+@keyframes ww-cheer-r {
+  0% { d: path("M 908 330 Q 841.5 615 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+  25% { d: path("M 896 196 Q 888 590 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+  42% { d: path("M 926 214 Q 896 600 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+  58% { d: path("M 892 204 Q 886 594 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+  74% { d: path("M 916 220 Q 892 600 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+  100% { d: path("M 908 330 Q 841.5 615 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+}

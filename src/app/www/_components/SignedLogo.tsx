@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 // The WW monogram, written out the first time it comes into view, as if
 // someone were signing it: the left W from left to right, up into the stems,
 // round each flower in turn, then the right W from the middle out to the
-// right. Same drawing as LogoMark; every stroke is measured as length 1
+// right, then the outer arms lift in a little cheer. Same drawing as LogoMark; every stroke is measured as length 1
 // (pathLength) so the timings in www.css (.ww-sign) are simple fractions.
 
 export function SignedLogo({ size = 96 }: { size?: number }) {
@@ -35,13 +35,13 @@ export function SignedLogo({ size = 96 }: { size?: number }) {
           <path
             className="s s-left"
             pathLength={1}
-            d="M 92 330 L 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"
+            d="M 92 330 Q 158.5 615 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"
           />
           {/* right W, drawn backwards: from the centre out to the right */}
           <path
             className="s s-right"
             pathLength={1}
-            d="M 908 330 L 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"
+            d="M 908 330 Q 841.5 615 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"
           />
         </g>
         <g fill="none" stroke="currentColor" strokeWidth="22" strokeLinecap="round" strokeLinejoin="round">
