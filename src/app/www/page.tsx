@@ -10,6 +10,8 @@ import { Magnetic, Reveal, Sunlight } from "./_components/Interactive";
 import { getCopy } from "@/lib/commercial/copy";
 import { Meadow } from "./_components/Meadow";
 import { ScrollBuild } from "./_components/ScrollBuild";
+import { SignedLogo } from "./_components/SignedLogo";
+import { GalaxyButton } from "@/components/auth/GalaxyButton";
 import { BoardScene, BudgetScene, DayScene, GuestsScene, MessagesScene, PartyScene, TreeScene } from "./_components/Scenes";
 
 export const dynamic = "force-dynamic";
@@ -187,7 +189,7 @@ export default async function CommercialHome() {
 
         {/* ── the gap ──────────────────────────────────────── */}
         <section className="ww-section ww-dark ww-has-meadow">
-          <Meadow tone="dark" seed={11} />
+          <Meadow tone="dark" seed={11} glowAt="10% -22%" />
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">Why this exists</p>
@@ -283,8 +285,8 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── who sees what ────────────────────────────────── */}
-        <section className="ww-section ww-section-tint ww-has-meadow">
-          <Meadow tone="light" seed={29} />
+        <section className="ww-section ww-section-tint ww-has-festoon">
+          <Meadow tone="light" variant="festoon" seed={29} glowAt="92% -24%" />
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">For everyone involved</p>
@@ -328,7 +330,7 @@ export default async function CommercialHome() {
 
         {/* ── alpha ────────────────────────────────────────── */}
         <section id="alpha" className="ww-section ww-section-tint ww-has-petals">
-          <Meadow tone="light" variant="petals" seed={5} />
+          <Meadow tone="light" variant="petals" seed={5} glowAt="20% -26%" />
           <div className="ww-wrap ww-alpha">
             <Reveal>
               <p className="ww-kicker">The alpha</p>
@@ -368,17 +370,16 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── last word ────────────────────────────────────── */}
-        <section className="ww-final ww-has-meadow">
-          <Sunlight />
-          <Meadow tone="dark" seed={43} height={150} />
+        <section className="ww-final ww-has-sky">
+          <Meadow tone="dark" variant="lanterns" seed={43} glowAt="50% 125%" />
           <div className="ww-wrap ww-final-inner">
-            <LogoMark size={64} tone="light" />
+            <SignedLogo size={104} />
             <h2 className="ww-h2">{c("final.title")}</h2>
-            <Magnetic>
-              <Link href={start} className="ww-btn ww-btn-light ww-btn-shine">
+            <span className="ww-final-cta">
+              <GalaxyButton href={start} type="button">
                 Start your wedding site
-              </Link>
-            </Magnetic>
+              </GalaxyButton>
+            </span>
           </div>
         </section>
       </main>

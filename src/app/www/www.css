@@ -552,23 +552,27 @@
 }
 
 /* ── meadow bands ────────────────────────────────────── */
-.ww-has-meadow, .ww-has-petals { position: relative; overflow: hidden; isolation: isolate; }
+.ww-has-meadow, .ww-has-petals, .ww-has-festoon, .ww-has-sky { position: relative; overflow: hidden; isolation: isolate; }
 .ww-has-meadow { padding-bottom: 250px; }
-.ww-final.ww-has-meadow { padding-bottom: 210px; }
-.ww-has-meadow > .ww-wrap, .ww-has-petals > .ww-wrap { position: relative; z-index: 2; }
-@media (max-width: 700px) { .ww-has-meadow { padding-bottom: 180px; } .ww-final.ww-has-meadow { padding-bottom: 170px; } }
+.ww-has-meadow > .ww-wrap, .ww-has-petals > .ww-wrap, .ww-has-festoon > .ww-wrap { position: relative; z-index: 2; }
+.ww-has-festoon { padding-top: 168px; }
+@media (max-width: 700px) { .ww-has-festoon { padding-top: 130px; } }
+@media (max-width: 700px) { .ww-has-meadow { padding-bottom: 180px; } }
 .ww-meadow { position: absolute; inset: 0; z-index: 1; pointer-events: none; display: block; }
-/* light falling in from the top corner, leaning a touch with the pointer */
-.ww-rays {
-  --ray: rgba(255, 244, 214, 0.5);
-  position: absolute; inset: -20% -10% 0 -10%; z-index: 0; pointer-events: none;
-  transform-origin: 18% 0; transform: rotate(var(--rx, 0deg)); transition: transform 1.2s var(--ease);
-  background: repeating-conic-gradient(from 118deg at 18% -8%, transparent 0deg, var(--ray) 2deg, transparent 5deg, transparent 9deg, var(--ray) 10.5deg, transparent 13deg, transparent 19deg);
-  -webkit-mask-image: radial-gradient(120% 90% at 18% 0%, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 75%);
-  mask-image: radial-gradient(120% 90% at 18% 0%, #000 0%, rgba(0, 0, 0, 0.5) 40%, transparent 75%);
-  animation: ww-rays 14s ease-in-out infinite alternate;
+/* a soft glow, as if the sun or moon sits just out of shot; it drifts a
+   little with the pointer and breathes slowly */
+.ww-glow {
+  --glow: rgba(255, 226, 160, 0.5);
+  --core: rgba(255, 246, 222, 0.75);
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(38% 46% at var(--glow-at, 12% -20%), var(--core), transparent 72%),
+    radial-gradient(85% 95% at var(--glow-at, 12% -20%), var(--glow), transparent 70%);
+  transform: translateX(var(--gs, 0px));
+  transition: transform 1.6s var(--ease);
+  animation: ww-breathe 11s ease-in-out infinite alternate;
 }
-@keyframes ww-rays { 0% { opacity: 0.55; } 50% { opacity: 1; } 100% { opacity: 0.7; } }
+@keyframes ww-breathe { from { opacity: 0.8; } to { opacity: 1; } }
 .ww-final-inner { z-index: 2; }
 
 /* ── one system, built as you scroll ─────────────────── */
@@ -734,3 +738,43 @@
   .ww-sky-track { width: 52px; }
   .ww-sky[data-sky="night"] .ww-sky-knob { transform: translateX(22px); }
 }
+
+/* ── the closing band: the monogram signs itself ────── */
+.ww-final { padding: 120px 0 130px; }
+.ww-sign-wrap { position: relative; display: inline-block; }
+.ww-sign { position: relative; display: block; overflow: visible; }
+.ww-sign-glow {
+  position: absolute; left: 10%; top: -16%; width: 80%; height: 66%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--sec-glow) 60%, transparent), transparent);
+  filter: blur(6px); opacity: 0; transition: opacity 1.2s ease 3.3s;
+}
+.ww-sign-wrap:has(.is-signed) .ww-sign-glow { opacity: 1; }
+.ww-sign .s { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
+.ww-sign .s-right { stroke-dashoffset: -1; }
+.ww-sign .dot { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ww-sign.is-signed .s { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both; }
+.ww-sign.is-signed .dot { animation: ww-dot 500ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--at) both; }
+.ww-sign .s-left { --at: 0.15s; --d: 1.05s; }
+.ww-sign .s-stems { --at: 1.1s; --d: 0.6s; }
+.ww-sign .s-f1 { --at: 1.55s; --d: 0.55s; }
+.ww-sign .s-f2 { --at: 1.85s; --d: 0.55s; }
+.ww-sign .s-f3 { --at: 2.15s; --d: 0.55s; }
+.ww-sign .d1 { --at: 2.0s; }
+.ww-sign .d2 { --at: 2.3s; }
+.ww-sign .d3 { --at: 2.6s; }
+.ww-sign .s-right { --at: 2.55s; --d: 1.05s; }
+@keyframes ww-pen {
+  0% { opacity: 0; }
+  1% { opacity: 1; }
+  100% { opacity: 1; stroke-dashoffset: 0; }
+}
+@keyframes ww-dot { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .ww-sign .s, .ww-sign .dot { stroke-dashoffset: 0 !important; opacity: 1 !important; transform: none !important; }
+  .ww-sign-glow { opacity: 1; }
+}
+/* the last button: a starry night on the dark band, a sunny sky on the light one */
+.ww-final-cta { display: block; width: min(320px, 100%); }
+.ww-final .galaxy-btn { --sun-c: #eef0e6; --btn-base: #0b120d; --btn-sheen: #2f5a3a; }
+.ww-site[data-sky="night"] .ww-final .galaxy-btn { --sun-c: #ffe08a; --btn-base: #4a7aa3; --btn-sheen: #eef3f6; }
+.ww-site[data-sky="night"] .ww-sign-glow { background: radial-gradient(closest-side, rgba(224, 184, 79, 0.32), transparent); }

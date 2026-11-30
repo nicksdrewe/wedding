@@ -2,19 +2,25 @@
 
 import { useEffect, useRef } from "react";
 
-// A strip of meadow along the bottom of a coloured band: grass and wild
-// flowers that sway in a breeze and lean away from the pointer, light falling
-// through from above, and specks drifting in it (pollen by day, fireflies on
-// the dark bands). The "petals" variant drops the grass and lets petals fall.
+// A living picture for each coloured band of the landing page, each one a
+// different part of a garden wedding:
+//
+//   meadow   grass and wild flowers along the bottom, leaning away from the
+//            pointer; pollen by day, fireflies on the dark bands
+//   festoon  strings of lights and bunting draped across the top, swinging a
+//            little when the pointer brushes past
+//   petals   petals drifting down, nudged aside by the pointer
+//   lanterns sky lanterns rising (dark band) or dandelion seeds (light band);
+//            no pointer at all, so it sits quietly behind the closing words
+//
+// Behind each, a soft glow as if the sun or moon is just out of shot.
 //
 // `tone` is the band's colour in the day look. The night look swaps the light
-// and dark bands round, so the meadow swaps its palette to match.
-//
-// One canvas per band, drawn only while it's on screen. A single still frame
-// for people who ask for reduced motion.
+// and dark bands round, so the picture swaps its palette to match. Drawn only
+// while on screen; one still frame for people who ask for reduced motion.
 
 type Tone = "dark" | "light";
-type Variant = "meadow" | "petals";
+export type SceneVariant = "meadow" | "petals" | "festoon" | "lanterns";
 
 const PALETTE = {
   dark: {
@@ -26,8 +32,13 @@ const PALETTE = {
     flowers: ["#c98a98", "#d8b562", "#efe6d2", "#b596c4"],
     centre: "#d8b562",
     speck: [255, 227, 163],
-    rays: "rgba(196, 226, 200, 0.09)",
+    glow: "rgba(214, 232, 216, 0.26)",
+    core: "rgba(240, 246, 238, 0.24)",
     ground: "rgba(10, 16, 12, 0.55)",
+    wire: "rgba(10, 14, 11, 0.85)",
+    bunting: ["#8f5a66", "#9c8650", "#5d7a62", "#6f5d86", "#a0705a"],
+    bulb: "#ffe0a0",
+    lit: true,
   },
   light: {
     layers: [
@@ -38,13 +49,21 @@ const PALETTE = {
     flowers: ["#d4899a", "#e0b84f", "#fffaf0", "#a57ab0", "#e9a07a"],
     centre: "#e0b84f",
     speck: [226, 178, 74],
-    rays: "rgba(255, 244, 214, 0.5)",
+    glow: "rgba(255, 226, 160, 0.5)",
+    core: "rgba(255, 246, 222, 0.75)",
     ground: "rgba(236, 231, 220, 0)",
+    wire: "rgba(60, 64, 54, 0.55)",
+    bunting: ["#d4899a", "#e0b84f", "#8fb59a", "#a8a0d4", "#e9a07a", "#f5efe2"],
+    bulb: "#fffaf0",
+    lit: false,
   },
 } as const;
+type Pal = (typeof PALETTE)[Tone];
 
 type Blade = { x: number; h: number; w: number; layer: number; colour: number; phase: number; lean: number; b: number; v: number; flower: number; petals: number };
-type Speck = { x: number; y: number; r: number; vx: number; vy: number; phase: number; a: number; spin: number; rot: number; colour: number };
+type Speck = { x: number; y: number; r: number; vx: number; vy: number; phase: number; a: number; spin: number; rot: number; colour: number; depth: number };
+type Hang = { u: number; kind: "bulb" | "flag"; colour: number; a: number; v: number; len: number };
+type Swag = { x0: number; x1: number; y0: number; y1: number; sag: number; phase: number; hangs: Hang[] };
 
 function rand(seed: number) {
   let s = seed >>> 0 || 1;
@@ -54,9 +73,29 @@ function rand(seed: number) {
   };
 }
 
-export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { tone: Tone; variant?: Variant; height?: number; seed?: number }) {
+function sprite(size: number, paint: (c: CanvasRenderingContext2D, s: number) => void) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = size;
+  paint(cv.getContext("2d")!, size);
+  return cv;
+}
+
+export function Meadow({
+  tone,
+  variant = "meadow",
+  height = 190,
+  seed = 7,
+  glowAt = "12% -20%",
+}: {
+  tone: Tone;
+  variant?: SceneVariant;
+  height?: number;
+  seed?: number;
+  /** where the sun or moon sits, just out of shot (CSS position) */
+  glowAt?: string;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const raysRef = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -65,13 +104,15 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
     if (!canvas || !host || !ctx) return;
     const site = canvas.closest<HTMLElement>(".ww-site");
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const interactive = variant !== "lanterns";
 
     let W = 0;
     let H = 0;
     let dpr = 1;
     let blades: Blade[] = [];
     let specks: Speck[] = [];
-    let pal: (typeof PALETTE)[Tone] = PALETTE[tone];
+    let swags: Swag[] = [];
+    let pal: Pal = PALETTE[tone];
     const pointer = { x: -9999, y: -9999, vx: 0, on: false };
 
     const effective = (): Tone => (site?.dataset.sky === "night" ? (tone === "dark" ? "light" : "dark") : tone);
@@ -87,14 +128,16 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
       canvas.style.height = `${H}px`;
       const rnd = rand(seed);
       blades = [];
+      swags = [];
+
       if (variant === "meadow") {
         const field = Math.min(height * (W < 600 ? 0.7 : 1), H * 0.5);
         // back to front: short and pale, then taller and richer
-        const counts = [W / 5, W / 4.5, W / 5.5];
+        const counts = [W / 3.8, W / 3.4, W / 4.2];
         counts.forEach((n, layer) => {
           for (let i = 0; i < n; i++) {
             const tall = 0.45 + layer * 0.22;
-            const flower = layer > 0 && rnd() < (layer === 2 ? 0.05 : 0.025) ? 1 + Math.floor(rnd() * 5) : 0;
+            const flower = layer > 0 && rnd() < (layer === 2 ? 0.04 : 0.02) ? 1 + Math.floor(rnd() * 5) : 0;
             blades.push({
               x: rnd() * (W + 40) - 20,
               // uneven tops: mostly mid-height, the odd tall wisp
@@ -103,7 +146,7 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
               layer,
               colour: Math.floor(rnd() * pal.layers[layer].length),
               phase: rnd() * Math.PI * 2,
-              lean: (rnd() - 0.5) * 0.35,
+              lean: (rnd() - 0.5) * 0.3,
               b: 0,
               v: 0,
               flower,
@@ -112,141 +155,342 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
           }
         });
       }
-      const nSpecks = Math.round(Math.min(70, W / (variant === "petals" ? 34 : 22)));
-      specks = Array.from({ length: nSpecks }, () => ({
-        x: rnd() * W,
-        y: variant === "petals" ? rnd() * H : H - rnd() * Math.min(H, height * 2.2),
-        r: variant === "petals" ? 4.5 + rnd() * 4 : 0.8 + rnd() * 1.8,
-        vx: (rnd() - 0.5) * 0.25,
-        vy: variant === "petals" ? 0.25 + rnd() * 0.35 : -(0.08 + rnd() * 0.22),
-        phase: rnd() * Math.PI * 2,
-        a: 0.35 + rnd() * 0.6,
-        spin: (rnd() - 0.5) * 0.03,
-        rot: rnd() * Math.PI,
-        colour: Math.floor(rnd() * 5),
-      }));
+
+      if (variant === "festoon") {
+        // two strings, draped between pegs along the top: lights on the back
+        // one, bunting on the front one
+        const strings = [
+          { y: 8, sag: Math.min(90, H * 0.12), span: W < 600 ? W / 1.6 : W / 3.2, kind: "bulb" as const, gap: 38 },
+          { y: -6, sag: Math.min(70, H * 0.09), span: W < 600 ? W / 1.3 : W / 2.4, kind: "flag" as const, gap: 30 },
+        ];
+        strings.forEach((st, si) => {
+          const offset = -rnd() * st.span * 0.6;
+          for (let x = offset; x < W + 20; x += st.span) {
+            const x0 = x;
+            const x1 = x + st.span;
+            const swagLen = st.span + st.sag;
+            const n = Math.max(3, Math.floor(swagLen / st.gap));
+            const hangs: Hang[] = [];
+            for (let i = 1; i < n; i++) {
+              hangs.push({
+                u: i / n,
+                kind: st.kind,
+                colour: Math.floor(rnd() * 6),
+                a: 0,
+                v: 0,
+                len: st.kind === "bulb" ? 7 + rnd() * 6 : 0,
+              });
+            }
+            swags.push({ x0, x1, y0: st.y + (si ? rnd() * 6 : rnd() * 10), y1: st.y + rnd() * 10, sag: st.sag * (0.85 + rnd() * 0.3), phase: rnd() * 6, hangs });
+          }
+        });
+      }
+
+      const nSpecks = Math.round(
+        Math.min(
+          70,
+          variant === "petals" ? W / 34 : variant === "lanterns" ? W / 52 : variant === "festoon" ? W / 46 : W / 22
+        )
+      );
+      specks = Array.from({ length: nSpecks }, () => {
+        const depth = rnd();
+        return {
+          x: rnd() * W,
+          y: variant === "meadow" ? H - rnd() * Math.min(H, height * 2.2) : rnd() * H,
+          r:
+            variant === "petals"
+              ? 4.5 + rnd() * 4
+              : variant === "lanterns"
+                ? 6 + depth * 12
+                : 0.8 + rnd() * 1.8,
+          vx: (rnd() - 0.5) * 0.25,
+          vy:
+            variant === "petals"
+              ? 0.25 + rnd() * 0.35
+              : variant === "lanterns"
+                ? -(0.12 + depth * 0.28)
+                : -(0.08 + rnd() * 0.22),
+          phase: rnd() * Math.PI * 2,
+          a: 0.35 + rnd() * 0.6,
+          spin: (rnd() - 0.5) * 0.03,
+          rot: rnd() * Math.PI,
+          colour: Math.floor(rnd() * 5),
+          depth,
+        };
+      });
     };
 
-    // a soft round sprite for the specks, drawn once per palette
-    let sprite: HTMLCanvasElement | null = null;
-    const makeSprite = () => {
-      sprite = document.createElement("canvas");
-      sprite.width = sprite.height = 32;
-      const s = sprite.getContext("2d")!;
+    // pre-drawn pictures for the small things, redrawn when the palette changes
+    let dot: HTMLCanvasElement | null = null;
+    let halo: HTMLCanvasElement | null = null;
+    let lantern: HTMLCanvasElement | null = null;
+    let seedHead: HTMLCanvasElement | null = null;
+    const makeSprites = () => {
       const [r, g, b] = pal.speck;
-      const grd = s.createRadialGradient(16, 16, 0, 16, 16, 16);
-      grd.addColorStop(0, `rgba(${r},${g},${b},1)`);
-      grd.addColorStop(0.25, `rgba(${r},${g},${b},0.75)`);
-      grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
-      s.fillStyle = grd;
-      s.fillRect(0, 0, 32, 32);
+      dot = sprite(32, (c) => {
+        const grd = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+        grd.addColorStop(0, `rgba(${r},${g},${b},1)`);
+        grd.addColorStop(0.25, `rgba(${r},${g},${b},0.75)`);
+        grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        c.fillStyle = grd;
+        c.fillRect(0, 0, 32, 32);
+      });
+      halo = sprite(64, (c) => {
+        const grd = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grd.addColorStop(0, "rgba(255, 214, 140, 0.55)");
+        grd.addColorStop(0.4, "rgba(255, 200, 120, 0.16)");
+        grd.addColorStop(1, "rgba(255, 200, 120, 0)");
+        c.fillStyle = grd;
+        c.fillRect(0, 0, 64, 64);
+      });
+      lantern = sprite(64, (c) => {
+        // a warm glow, then the paper body lit from the flame below
+        const glow = c.createRadialGradient(32, 36, 0, 32, 36, 32);
+        glow.addColorStop(0, "rgba(255, 190, 110, 0.5)");
+        glow.addColorStop(1, "rgba(255, 170, 90, 0)");
+        c.fillStyle = glow;
+        c.fillRect(0, 0, 64, 64);
+        const body = c.createLinearGradient(0, 22, 0, 46);
+        body.addColorStop(0, "#f7b467");
+        body.addColorStop(1, "#ffe7b0");
+        c.fillStyle = body;
+        c.beginPath();
+        c.moveTo(25, 22);
+        c.quadraticCurveTo(32, 19, 39, 22);
+        c.lineTo(37.5, 44);
+        c.quadraticCurveTo(32, 46, 26.5, 44);
+        c.closePath();
+        c.fill();
+        c.fillStyle = "rgba(255, 255, 230, 0.95)";
+        c.beginPath();
+        c.ellipse(32, 42, 3, 1.6, 0, 0, Math.PI * 2);
+        c.fill();
+      });
+      seedHead = sprite(64, (c) => {
+        // a dandelion seed: a fine parasol of threads over a short stalk
+        c.strokeStyle = "rgba(92, 98, 84, 0.55)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(32, 30);
+        c.lineTo(32, 50);
+        c.stroke();
+        c.strokeStyle = "rgba(128, 126, 108, 0.62)";
+        for (let i = 0; i < 14; i++) {
+          const a = Math.PI + (i / 13) * Math.PI;
+          c.beginPath();
+          c.moveTo(32, 30);
+          c.lineTo(32 + Math.cos(a) * 18, 30 + Math.sin(a) * 15);
+          c.stroke();
+        }
+        c.fillStyle = "rgba(120, 112, 90, 0.8)";
+        c.beginPath();
+        c.ellipse(32, 51, 1.4, 2.6, 0, 0, Math.PI * 2);
+        c.fill();
+      });
     };
 
     const setPalette = () => {
-      const t = effective();
-      pal = PALETTE[t];
-      makeSprite();
-      if (raysRef.current) raysRef.current.style.setProperty("--ray", pal.rays);
+      pal = PALETTE[effective()];
+      makeSprites();
+      glowRef.current?.style.setProperty("--glow", pal.glow);
+      glowRef.current?.style.setProperty("--core", pal.core);
     };
 
     let t = 0;
     let gust = 0;
-    const draw = () => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      t += 1;
-      // a breeze that swells and drops
-      gust = Math.sin(t * 0.004) * 0.5 + Math.sin(t * 0.011 + 1.3) * 0.3;
 
-      if (variant === "meadow") {
-        // soft ground shadow
-        const g = ctx.createLinearGradient(0, H - height * 0.6, 0, H);
-        g.addColorStop(0, "rgba(0,0,0,0)");
-        g.addColorStop(1, pal.ground);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, H - height * 0.6, W, height * 0.6);
+    const drawMeadow = () => {
+      const g = ctx.createLinearGradient(0, H - height * 0.6, 0, H);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, pal.ground);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, H - height * 0.6, W, height * 0.6);
 
-        const heads: { x: number; y: number; b: Blade }[] = [];
-        for (let layer = 0; layer < 3; layer++) {
-          const cols = pal.layers[layer];
-          for (let c = 0; c < cols.length; c++) {
-            ctx.beginPath();
-            for (const bl of blades) {
-              if (bl.layer !== layer || bl.colour % cols.length !== c) continue;
-              // wind, rolling across the field from left to right
-              const wind = Math.sin(t * 0.018 - bl.x * 0.006 + bl.phase * 0.3) * 0.16 + gust * 0.22;
-              // the pointer pushes blades aside, and a flick of the pointer carries through them
-              let push = 0;
-              if (pointer.on) {
-                const dx = bl.x - pointer.x;
-                const dy = H - bl.h * 0.6 - pointer.y;
-                const d = Math.hypot(dx, dy * 0.6);
-                const reach = 150 + layer * 30;
-                if (d < reach) {
-                  const f = 1 - d / reach;
-                  push = Math.sign(dx || 1) * f * f * 0.9 + pointer.vx * 0.012 * f;
-                }
+      const heads: { x: number; y: number; b: Blade }[] = [];
+      for (let layer = 0; layer < 3; layer++) {
+        const cols = pal.layers[layer];
+        for (let c = 0; c < cols.length; c++) {
+          ctx.beginPath();
+          for (const bl of blades) {
+            if (bl.layer !== layer || bl.colour % cols.length !== c) continue;
+            // a gentle breeze rolling across the field
+            const wind = Math.sin(t * 0.014 - bl.x * 0.006 + bl.phase * 0.3) * 0.05 + gust * 0.06;
+            // the pointer parts the grass, and a flick carries through it
+            let push = 0;
+            if (pointer.on) {
+              const dx = bl.x - pointer.x;
+              const dy = H - bl.h * 0.6 - pointer.y;
+              const d = Math.hypot(dx, dy * 0.6);
+              const reach = 150 + layer * 30;
+              if (d < reach) {
+                const f = 1 - d / reach;
+                push = Math.sign(dx || 1) * f * f * 0.76 + pointer.vx * 0.01 * f;
               }
-              const target = bl.lean + wind + push;
-              bl.v += (target - bl.b) * 0.05;
-              bl.v *= 0.86;
-              bl.b += bl.v;
-              const bend = Math.max(-1.2, Math.min(1.2, bl.b));
-              const base = H + 2;
-              const tipX = bl.x + Math.sin(bend) * bl.h;
-              const tipY = base - Math.cos(bend) * bl.h * (1 - Math.abs(bend) * 0.12);
-              const midX = bl.x + Math.sin(bend * 0.45) * bl.h * 0.5;
-              const midY = base - bl.h * 0.52;
-              ctx.moveTo(bl.x - bl.w, base);
-              ctx.quadraticCurveTo(midX - bl.w * 0.5, midY, tipX, tipY);
-              ctx.quadraticCurveTo(midX + bl.w * 0.5, midY, bl.x + bl.w, base);
-              ctx.closePath();
-              if (bl.flower) heads.push({ x: tipX, y: tipY, b: bl });
             }
-            ctx.fillStyle = cols[c];
-            ctx.fill();
+            const target = bl.lean + wind + push;
+            bl.v += (target - bl.b) * 0.05;
+            bl.v *= 0.86;
+            bl.b += bl.v;
+            const bend = Math.max(-1.1, Math.min(1.1, bl.b));
+            const base = H + 2;
+            const tipX = bl.x + Math.sin(bend) * bl.h;
+            const tipY = base - Math.cos(bend) * bl.h * (1 - Math.abs(bend) * 0.12);
+            const midX = bl.x + Math.sin(bend * 0.45) * bl.h * 0.5;
+            const midY = base - bl.h * 0.52;
+            ctx.moveTo(bl.x - bl.w, base);
+            ctx.quadraticCurveTo(midX - bl.w * 0.5, midY, tipX, tipY);
+            ctx.quadraticCurveTo(midX + bl.w * 0.5, midY, bl.x + bl.w, base);
+            ctx.closePath();
+            if (bl.flower) heads.push({ x: tipX, y: tipY, b: bl });
           }
-          // flowers sit with their own layer, so nearer grass passes in front
-          for (const { x, y, b } of heads.filter((h) => h.b.layer === layer)) {
-            const size = 3.2 + layer * 1.6;
-            const col = pal.flowers[(b.flower - 1) % pal.flowers.length];
-            ctx.save();
-            ctx.translate(x, y);
-            ctx.rotate(b.b * 0.8 + t * 0.002);
-            ctx.fillStyle = col;
-            for (let p = 0; p < b.petals; p++) {
-              ctx.rotate((Math.PI * 2) / b.petals);
-              ctx.beginPath();
-              ctx.ellipse(size * 0.9, 0, size * 0.85, size * 0.45, 0, 0, Math.PI * 2);
-              ctx.fill();
-            }
-            ctx.fillStyle = pal.centre;
+          ctx.fillStyle = cols[c];
+          ctx.fill();
+        }
+        // flowers sit in their own layer, so nearer grass passes in front
+        for (const { x, y, b } of heads) {
+          if (b.layer !== layer) continue;
+          const size = 3.2 + layer * 1.6;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(b.b * 0.8 + t * 0.0015);
+          ctx.fillStyle = pal.flowers[(b.flower - 1) % pal.flowers.length];
+          for (let p = 0; p < b.petals; p++) {
+            ctx.rotate((Math.PI * 2) / b.petals);
             ctx.beginPath();
-            ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+            ctx.ellipse(size * 0.9, 0, size * 0.85, size * 0.45, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
           }
+          ctx.fillStyle = pal.centre;
+          ctx.beginPath();
+          ctx.arc(0, 0, size * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
       }
+    };
 
-      // specks: pollen, fireflies or petals
+    const drawFestoon = () => {
+      for (const sw of swags) {
+        // the whole string breathes a little
+        const bob = Math.sin(t * 0.012 + sw.phase) * 2.5;
+        const sag = sw.sag + bob;
+        const at = (u: number) => {
+          const x = sw.x0 + (sw.x1 - sw.x0) * u;
+          const y = sw.y0 + (sw.y1 - sw.y0) * u + sag * 4 * u * (1 - u);
+          return [x, y] as const;
+        };
+        ctx.strokeStyle = pal.wire;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(sw.x0, sw.y0);
+        ctx.quadraticCurveTo((sw.x0 + sw.x1) / 2, (sw.y0 + sw.y1) / 2 + sag * 2, sw.x1, sw.y1);
+        ctx.stroke();
+
+        for (const h of sw.hangs) {
+          const [x, y] = at(h.u);
+          const idle = Math.sin(t * 0.016 + x * 0.01 + sw.phase) * 0.05;
+          let push = 0;
+          if (pointer.on) {
+            const d = Math.hypot(x - pointer.x, y + 14 - pointer.y);
+            if (d < 120) {
+              const f = 1 - d / 120;
+              push = pointer.vx * 0.017 * f + Math.sign(x - pointer.x || 1) * f * 0.2;
+            }
+          }
+          h.v += (idle + push - h.a) * 0.04;
+          h.v *= 0.93;
+          h.a += h.v;
+          const a = Math.max(-0.9, Math.min(0.9, h.a));
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(a);
+          if (h.kind === "bulb") {
+            ctx.strokeStyle = pal.wire;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(0, h.len);
+            ctx.stroke();
+            ctx.fillStyle = pal.wire;
+            ctx.fillRect(-2, h.len - 1, 4, 4);
+            if (pal.lit && halo) {
+              const flick = 0.85 + Math.sin(t * 0.05 + h.u * 40) * 0.08;
+              ctx.globalAlpha = flick;
+              ctx.drawImage(halo, -30, h.len + 7 - 30, 60, 60);
+              ctx.globalAlpha = 1;
+            }
+            ctx.fillStyle = pal.bulb;
+            ctx.globalAlpha = pal.lit ? 1 : 0.85;
+            ctx.beginPath();
+            ctx.ellipse(0, h.len + 8, 4.2, 5.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (!pal.lit) {
+              ctx.strokeStyle = "rgba(60, 64, 54, 0.35)";
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          } else {
+            const cols = pal.bunting;
+            ctx.fillStyle = cols[h.colour % cols.length];
+            ctx.beginPath();
+            ctx.moveTo(-8, 0);
+            ctx.lineTo(8, 0);
+            ctx.lineTo(0, 19);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    };
+
+    const drawSpecks = () => {
       for (const s of specks) {
         s.phase += 0.02;
-        s.x += s.vx + Math.sin(s.phase) * 0.25 + gust * (variant === "petals" ? 0.6 : 0.15);
+        if (variant === "lanterns") {
+          // rise slowly, swaying, and fade near the top
+          s.x += Math.sin(s.phase * 0.5) * 0.15 + 0.05;
+          s.y += s.vy;
+          if (s.y < -30) {
+            s.y = H + 20 + Math.random() * 60;
+            s.x = Math.random() * W;
+          }
+          const fade = Math.min(1, s.y / (H * 0.35)) * Math.min(1, (H + 20 - s.y) / 60);
+          ctx.globalAlpha = Math.max(0, fade) * (0.45 + s.depth * 0.55);
+          if (pal.lit && lantern) {
+            const size = s.r * 3.4;
+            ctx.drawImage(lantern, s.x - size / 2, s.y - size / 2, size, size);
+          } else if (seedHead) {
+            const size = s.r * 2.6;
+            ctx.save();
+            ctx.translate(s.x, s.y);
+            ctx.rotate(Math.sin(s.phase * 0.7) * 0.25);
+            ctx.drawImage(seedHead, -size / 2, -size / 2, size, size);
+            ctx.restore();
+          }
+          continue;
+        }
+        s.x += s.vx + Math.sin(s.phase) * 0.2 + gust * (variant === "petals" ? 0.4 : 0.08);
         s.y += s.vy;
-        s.rot += s.spin + gust * 0.01;
+        s.rot += s.spin + gust * 0.006;
         if (pointer.on) {
           const dx = s.x - pointer.x;
           const dy = s.y - pointer.y;
           const d = Math.hypot(dx, dy);
           if (d < 90 && d > 0.1) {
-            s.x += (dx / d) * (90 - d) * 0.04;
-            s.y += (dy / d) * (90 - d) * 0.04;
+            s.x += (dx / d) * (90 - d) * 0.034;
+            s.y += (dy / d) * (90 - d) * 0.034;
           }
         }
         if (variant === "petals") {
           if (s.y > H + 10) {
             s.y = -10;
+            s.x = Math.random() * W;
+          }
+        } else if (variant === "festoon") {
+          if (s.y < 0) {
+            s.y = H;
             s.x = Math.random() * W;
           }
         } else if (s.y < H - Math.min(H, height * 2.4)) {
@@ -266,14 +510,23 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
           ctx.ellipse(0, 0, s.r, s.r * 0.6, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
-        } else if (sprite) {
-          const flicker = 0.55 + Math.sin(s.phase * 2.3) * 0.45;
-          ctx.globalAlpha = s.a * flicker;
+        } else if (dot) {
+          ctx.globalAlpha = s.a * (0.55 + Math.sin(s.phase * 2.3) * 0.45);
           const size = s.r * 9;
-          ctx.drawImage(sprite, s.x - size / 2, s.y - size / 2, size, size);
+          ctx.drawImage(dot, s.x - size / 2, s.y - size / 2, size, size);
         }
       }
       ctx.globalAlpha = 1;
+    };
+
+    const draw = () => {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      t += 1;
+      gust = Math.sin(t * 0.004) * 0.5 + Math.sin(t * 0.011 + 1.3) * 0.3;
+      if (variant === "meadow") drawMeadow();
+      if (variant === "festoon") drawFestoon();
+      drawSpecks();
       pointer.vx *= 0.9;
     };
 
@@ -290,7 +543,8 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
 
     build();
     setPalette();
-    draw();
+    // let the picture settle before the first frame is seen
+    for (let i = 0; i < 60; i++) draw();
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -317,13 +571,15 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
       pointer.x = x;
       pointer.y = e.clientY - r.top;
       pointer.on = true;
-      if (raysRef.current) raysRef.current.style.setProperty("--rx", `${(x / W - 0.5) * 6}deg`);
+      glowRef.current?.style.setProperty("--gs", `${((x / W - 0.5) * 24).toFixed(1)}px`);
     };
     const leave = () => {
       pointer.on = false;
     };
-    host.addEventListener("pointermove", move);
-    host.addEventListener("pointerleave", leave);
+    if (interactive) {
+      host.addEventListener("pointermove", move);
+      host.addEventListener("pointerleave", leave);
+    }
 
     return () => {
       cancelAnimationFrame(raf);
@@ -337,7 +593,7 @@ export function Meadow({ tone, variant = "meadow", height = 190, seed = 7 }: { t
 
   return (
     <>
-      <div ref={raysRef} className="ww-rays" aria-hidden="true" />
+      <div ref={glowRef} className="ww-glow" style={{ "--glow-at": glowAt } as React.CSSProperties} aria-hidden="true" />
       <canvas ref={canvasRef} className="ww-meadow" aria-hidden="true" />
     </>
   );
