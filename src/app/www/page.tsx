@@ -23,6 +23,7 @@ export const dynamic = "force-dynamic";
 const CHAPTERS = [
   {
     key: "board",
+    ink: "side by side",
     colour: "sage",
     kicker: "Planning boards",
     points: ["Photos, prices and map pins", "Votes and comments from family", "Winners lock into the budget"],
@@ -30,6 +31,7 @@ const CHAPTERS = [
   },
   {
     key: "tree",
+    ink: "entire wedding",
     colour: "plum",
     kicker: "The whole picture",
     points: ["Decided, deciding, not started", "Costs rolled up at every level", "Branches for the stag and hen too"],
@@ -37,6 +39,7 @@ const CHAPTERS = [
   },
   {
     key: "budget",
+    ink: "before your bank does",
     colour: "gold",
     kicker: "Budget",
     points: ["Estimates, then actuals", "Who's contributing what", "Group costs split fairly"],
@@ -44,6 +47,7 @@ const CHAPTERS = [
   },
   {
     key: "guests",
+    ink: "every dietary need",
     colour: "rose",
     kicker: "Guests & RSVPs",
     points: ["RSVPs per event", "Plus ones and dietary needs", "No passwords for guests"],
@@ -51,6 +55,7 @@ const CHAPTERS = [
   },
   {
     key: "party",
+    ink: "kept",
     colour: "plum",
     kicker: "The wedding party",
     points: ["Private boards for stag and hen", "Access by role or by person", "Prices shown only where you want"],
@@ -58,6 +63,7 @@ const CHAPTERS = [
   },
   {
     key: "messages",
+    ink: "your own address",
     colour: "teal",
     kicker: "Messages",
     points: ["Your names, your address", "Send to exactly the right people", "Replies collected in one inbox"],
@@ -65,6 +71,7 @@ const CHAPTERS = [
   },
   {
     key: "day",
+    ink: "nobody needs to ask",
     colour: "blue",
     kicker: "The day itself",
     points: ["A running order on every phone", "Notifications when plans change", "Works like an app, no download"],
@@ -263,7 +270,9 @@ export default async function CommercialHome() {
               copy: (
                 <>
                   <p className="ww-chapter-kicker">{ch.kicker}</p>
-                  <h3>{c(`chapter.${ch.key}.title`)}</h3>
+                  <h3>
+                    <Inked text={c(`chapter.${ch.key}.title`)} phrase={ch.ink} colour="var(--c)" />
+                  </h3>
                   <p>{c(`chapter.${ch.key}.body`)}</p>
                   <ul>
                     {ch.points.map((p) => (
@@ -361,7 +370,7 @@ export default async function CommercialHome() {
 
         {/* ── questions ────────────────────────────────────── */}
         <section id="faq" className="ww-section">
-          <div className="ww-wrap ww-narrow">
+          <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">Questions</p>
               <h2 className="ww-h2">
