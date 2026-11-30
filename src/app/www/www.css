@@ -974,25 +974,32 @@
 .ww-site[data-sky="night"] .ww-role-timer { background: rgba(42, 29, 33, 0.18); }
 .ww-site[data-sky="night"] .ww-role-timer::after { background: rgba(42, 29, 33, 0.7); }
 
-/* once it's written, a breath, then the outer arms of the two Ws lift and
-   give a little wave, like the two of them cheering hand in hand; then the
-   glow comes up behind the flowers (browsers that can't animate a path's
-   shape simply skip the wave) */
-.ww-sign.is-signed .s-left { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both, ww-cheer-l 1.5s ease-in-out 4.05s both; }
-.ww-sign.is-signed .s-right { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both, ww-cheer-r 1.5s ease-in-out 4.05s both; }
+/* once it's written, a breath, then a cheer: the outer arms crack down at the
+   elbow and punch back up to full length, while the crossing in the middle
+   squashes down a little, taking the bouquet with it (the flowers just move,
+   they don't stretch), and springs back up. Then the glow comes up behind
+   the flowers. Browsers that can't animate a path's shape skip the arms. */
+.ww-sign.is-signed .s-left { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both, ww-cheer-l 1.25s linear 4.05s both; }
+.ww-sign.is-signed .s-right { animation: ww-pen var(--d) cubic-bezier(0.55, 0.1, 0.35, 1) var(--at) both, ww-cheer-r 1.25s linear 4.05s both; }
+.ww-sign.is-signed .bouquet { animation: ww-cheer-b 1.25s linear 4.05s both; }
 @keyframes ww-cheer-l {
-  0% { d: path("M 92 330 Q 158.5 615 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
-  25% { d: path("M 104 196 Q 112 590 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
-  42% { d: path("M 74 214 Q 104 600 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
-  58% { d: path("M 108 204 Q 114 594 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
-  74% { d: path("M 84 220 Q 108 600 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
-  100% { d: path("M 92 330 Q 158.5 615 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
+  0% { d: path("M 92 330 L 158.5 615 L 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  28% { d: path("M 58 600 L 124 642 L 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 536 650 C 566 580 558 530 500 470"); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  50% { d: path("M 86 306 L 155 606 L 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540.8 614 C 570.8 538 562.8 486.8 500 422"); animation-timing-function: ease-in-out; }
+  68% { d: path("M 95 340 L 160 619 L 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 539.68 622.4 C 569.68 547.8 561.68 496.88 500 433.2"); animation-timing-function: ease-in-out; }
+  100% { d: path("M 92 330 L 158.5 615 L 225 900 L 301.341405 593.152022 A 26 26 0 0 1 351.953127 593.789073 L 420 900 L 540 620 C 570 545 562 494 500 430"); }
 }
 @keyframes ww-cheer-r {
-  0% { d: path("M 908 330 Q 841.5 615 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
-  25% { d: path("M 896 196 Q 888 590 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
-  42% { d: path("M 926 214 Q 896 600 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
-  58% { d: path("M 892 204 Q 886 594 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
-  74% { d: path("M 916 220 Q 892 600 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
-  100% { d: path("M 908 330 Q 841.5 615 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+  0% { d: path("M 908 330 L 841.5 615 L 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  28% { d: path("M 942 600 L 876 642 L 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 522 770 M 484 690 L 464 650 C 434 580 442 530 500 470"); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  50% { d: path("M 914 306 L 845 606 L 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 518.4 755.6 M 480.4 664.8 L 459.2 614 C 429.2 538 437.2 486.8 500 422"); animation-timing-function: ease-in-out; }
+  68% { d: path("M 905 340 L 840 619 L 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519.24 758.96 M 481.24 670.68 L 460.32 622.4 C 430.32 547.8 438.32 496.88 500 433.2"); animation-timing-function: ease-in-out; }
+  100% { d: path("M 908 330 L 841.5 615 L 775 900 L 698.658595 593.152022 A 26 26 0 0 0 648.046873 593.789073 L 580 900 L 519 758 M 481 669 L 460 620 C 430 545 438 494 500 430"); }
+}
+@keyframes ww-cheer-b {
+  0% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  28% { transform: translateY(40px); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  50% { transform: translateY(-8px); animation-timing-function: ease-in-out; }
+  68% { transform: translateY(3px); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(0px); }
 }
