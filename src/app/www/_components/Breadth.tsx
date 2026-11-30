@@ -1,15 +1,11 @@
 "use client";
 
-import { useRef } from "react";
-
 // "And the rest": two rows of small features drifting past, and a lens that
 // ticks each one off as it passes through. The lens is a second, coloured copy
 // of the same rows, clipped to a window; both copies run on the same clock so
-// they line up exactly. It drifts on its own and follows the pointer when
-// there is one, and the rows pause while you read.
+// they line up exactly. The glass drifts slowly back and forth on its own.
 
 export function Breadth({ items }: { items: string[] }) {
-  const ref = useRef<HTMLDivElement>(null);
   const half = Math.ceil(items.length / 2);
   const rows = [items.slice(0, half), items.slice(half)];
 
@@ -26,18 +22,7 @@ export function Breadth({ items }: { items: string[] }) {
   );
 
   return (
-    <div
-      ref={ref}
-      className="ww-lens-stack"
-      onPointerMove={(e) => {
-        const el = ref.current;
-        if (!el || e.pointerType === "touch") return;
-        const r = el.getBoundingClientRect();
-        el.classList.add("is-following");
-        el.style.setProperty("--lx", `${Math.round(e.clientX - r.left)}px`);
-      }}
-      onPointerLeave={() => ref.current?.classList.remove("is-following")}
-    >
+    <div className="ww-lens-stack">
       <Rows />
       <Rows lens />
       <span className="ww-lens-frame" aria-hidden="true">

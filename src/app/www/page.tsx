@@ -286,12 +286,12 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── breadth ──────────────────────────────────────── */}
-        <section className="ww-section ww-breadth" aria-label="Everything else that's included">
+        <section className="ww-section ww-breadth" style={{ "--accent": "var(--w-gold)" } as React.CSSProperties} aria-label="Everything else that's included">
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">And the rest</p>
               <h2 className="ww-h2">
-                <Inked text={c("breadth.title")} phrase="small things" colour="var(--w-gold)" />
+                <Inked text={c("breadth.title")} phrase="small things" />
               </h2>
             </Reveal>
           </div>
@@ -304,13 +304,13 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── who sees what ────────────────────────────────── */}
-        <section className="ww-section ww-section-tint ww-has-festoon">
+        <section className="ww-section ww-section-tint ww-has-festoon" style={{ "--accent": "var(--w-rose)" } as React.CSSProperties}>
           <Meadow tone="light" variant="festoon" seed={29} glowAt="92% -24%" />
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">For everyone involved</p>
               <h2 className="ww-h2">
-                <Inked text={c("roles.title")} phrase="right amount" colour="var(--w-rose)" />
+                <Inked text={c("roles.title")} phrase="right amount" />
               </h2>
               <p className="ww-sub">One site, four very different views of it. Each lights up in turn; point at one to stay on it.</p>
             </Reveal>
@@ -319,12 +319,12 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── how it starts ────────────────────────────────── */}
-        <section id="how" className="ww-section">
+        <section id="how" className="ww-section" style={{ "--accent": "var(--w-plum)" } as React.CSSProperties}>
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">Getting going</p>
               <h2 className="ww-h2">
-                <Inked text={c("steps.title")} phrase="last dance" colour="var(--w-plum)" />
+                <Inked text={c("steps.title")} phrase="last dance" />
               </h2>
             </Reveal>
             <ol className="ww-steps">
@@ -344,13 +344,13 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── alpha ────────────────────────────────────────── */}
-        <section id="alpha" className="ww-section ww-section-tint ww-has-petals">
+        <section id="alpha" className="ww-section ww-section-tint ww-has-petals" style={{ "--accent": "var(--w-teal)" } as React.CSSProperties}>
           <Meadow tone="light" variant="petals" seed={5} glowAt="20% -26%" />
           <div className="ww-wrap ww-alpha">
             <Reveal>
               <p className="ww-kicker">The alpha</p>
               <h2 className="ww-h2">
-                <Inked text={c("alpha.title")} phrase="small group of couples" colour="var(--w-teal)" />
+                <Inked text={c("alpha.title")} phrase="small group of couples" />
               </h2>
               <p className="ww-sub">{c("alpha.body")}</p>
             </Reveal>

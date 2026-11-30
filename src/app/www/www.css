@@ -55,7 +55,7 @@
 .ww-step-n, .ww-label, .ww-note, .ww-error, .ww-address, .ww-input {
   font-family: var(--font-ui), system-ui, sans-serif;
 }
-.ww-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--w-sage); margin: 0; }
+.ww-kicker { font-size: 12px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent, var(--w-sage)); margin: 0; }
 .ww-eyebrow { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--w-ink-soft); margin: 0; }
 .ww-pill {
   font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
@@ -424,7 +424,6 @@
 .ww-marquee { display: grid; gap: 12px; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
 .ww-marquee-row { display: flex; gap: 12px; width: max-content; animation: ww-marq 60s linear infinite; }
 .ww-marquee-row.rev { animation-direction: reverse; animation-duration: 70s; }
-.ww-lens-stack:hover .ww-marquee-row { animation-play-state: paused; }
 .ww-marquee span {
   white-space: nowrap; font-size: 15px; font-weight: 500; padding: 12px 20px; border-radius: 99px; background: var(--w-paper);
   border: 1px solid var(--w-line); box-shadow: 0 4px 12px rgba(24,38,28,0.04); transition: transform 250ms var(--ease), background 250ms, color 250ms;
@@ -446,9 +445,9 @@
 .ww-role-who { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--w-sage); }
 .ww-role-line { font-size: 24px; line-height: 1.15; margin: 12px 0 0; }
 .ww-role-detail { margin: 14px 0 0; font-size: 15.5px; line-height: 1.55; color: var(--w-ink-soft); }
-.ww-role.is-lit { background: var(--w-forest); color: var(--w-cream); transform: translateY(-6px); box-shadow: 0 30px 60px rgba(29,42,33,0.25); }
-.ww-role.is-lit .ww-role-who { color: var(--sec-glow); }
-.ww-role.is-lit .ww-role-detail { color: rgba(244,241,236,0.8); }
+.ww-role.is-lit { background: var(--w-rose); color: #fff8f4; transform: translateY(-6px); box-shadow: 0 30px 60px rgba(29,42,33,0.25); }
+.ww-role.is-lit .ww-role-who { color: rgba(255, 248, 244, 0.78); }
+.ww-role.is-lit .ww-role-detail { color: rgba(255, 248, 244, 0.86); }
 .ww-role.is-lit::after { transform: scale(2.2); }
 
 /* ── steps ───────────────────────────────────────────── */
@@ -591,14 +590,22 @@
 }
 .ww-build-rail button:hover { opacity: 0.95; }
 .ww-build-rail .is-done button { opacity: 0.9; color: var(--w-ink); }
-.ww-build-rail .is-on button { opacity: 1; color: var(--c); font-weight: 600; transform: translateX(4px); }
+.ww-build-rail .is-on button { opacity: 1; color: var(--c); font-weight: 600; }
 .ww-build-dot {
   position: absolute; left: -22px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%;
   background: var(--w-cream); border: 1.5px solid color-mix(in srgb, var(--w-ink) 30%, transparent);
   transition: background 400ms ease, border-color 400ms ease, transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 400ms;
 }
 .ww-build-rail .is-done .ww-build-dot { background: var(--c); border-color: var(--c); }
-.ww-build-rail .is-on .ww-build-dot { background: var(--c); border-color: var(--c); transform: scale(1.5); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent); }
+/* the part on show: its dot is lit, glowing and gently pulsing, still on the line */
+.ww-build-rail .is-on .ww-build-dot {
+  background: color-mix(in srgb, var(--c) 70%, #fff); border-color: var(--c); transform: scale(1.5);
+  animation: ww-dot-lit 2s ease-in-out infinite;
+}
+@keyframes ww-dot-lit {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 8px 1px color-mix(in srgb, var(--c) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 8%, transparent), 0 0 14px 3px color-mix(in srgb, var(--c) 75%, transparent); }
+}
 .ww-build-line { position: absolute; left: 0; top: 44px; bottom: 14px; width: 1.5px; margin-left: -0.75px; background: var(--w-line); z-index: -1; }
 .ww-build-line i { position: absolute; inset: 0 0 auto; height: calc(var(--p, 0) * 100%); background: var(--w-sage); border-radius: 2px; }
 .ww-build-steps { position: relative; height: min(520px, 100%); }
@@ -780,7 +787,7 @@
 
 /* ── coloured key words: a wipe of colour when the heading arrives ─────── */
 .ww-ink {
-  --ink: var(--w-sage);
+  --ink: var(--accent, var(--w-sage));
   --ink-base: var(--w-ink);
   font-style: italic;
   padding-right: 0.02em;
@@ -845,7 +852,6 @@
   position: relative; margin-top: 64px; --lx: 50%;
   animation: ww-lens-drift 16s ease-in-out infinite alternate;
 }
-.ww-lens-stack.is-following { animation: none; transition: --lx 0.25s ease-out; }
 @keyframes ww-lens-drift { from { --lx: 26%; } to { --lx: 74%; } }
 .ww-marquee span::before {
   content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border-radius: 50%;
@@ -956,3 +962,14 @@
 /* chapter headings in "One system" colour in as their part comes on */
 .ww-build-step:not([data-state="next"]) .ww-ink { background-position: 0 0; filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ink) 16%, transparent)); }
 @media (max-width: 860px), (max-height: 600px) { .ww-build-step .ww-ink { background-position: 0 0; } }
+
+/* the lit role card takes the section's rose */
+.ww-role.is-lit { box-shadow: 0 30px 60px color-mix(in srgb, var(--w-rose) 30%, transparent); }
+.ww-role.is-lit::after { background: radial-gradient(closest-side, rgba(255, 255, 255, 0.22), transparent); }
+.ww-role-timer::after { background: rgba(255, 248, 244, 0.9); }
+.ww-role-timer { background: rgba(255, 248, 244, 0.25); }
+.ww-site[data-sky="night"] .ww-role.is-lit { color: #2a1d21; }
+.ww-site[data-sky="night"] .ww-role.is-lit .ww-role-who { color: rgba(42, 29, 33, 0.7); }
+.ww-site[data-sky="night"] .ww-role.is-lit .ww-role-detail { color: rgba(42, 29, 33, 0.82); }
+.ww-site[data-sky="night"] .ww-role-timer { background: rgba(42, 29, 33, 0.18); }
+.ww-site[data-sky="night"] .ww-role-timer::after { background: rgba(42, 29, 33, 0.7); }
