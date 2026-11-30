@@ -10,6 +10,8 @@ import { useEffect, useRef } from "react";
 //   festoon  strings of lights and bunting draped across the top, swinging a
 //            little when the pointer brushes past
 //   petals   petals drifting down, nudged aside by the pointer
+//   butterflies  a pair of butterflies wandering together, curious about the
+//            pointer (the hero: the quietest of the lot)
 //   lanterns sky lanterns rising (dark band) or dandelion seeds (light band);
 //            no pointer at all, so it sits quietly behind the closing words
 //
@@ -20,7 +22,7 @@ import { useEffect, useRef } from "react";
 // while on screen; one still frame for people who ask for reduced motion.
 
 type Tone = "dark" | "light";
-export type SceneVariant = "meadow" | "petals" | "festoon" | "lanterns";
+export type SceneVariant = "meadow" | "petals" | "festoon" | "lanterns" | "butterflies";
 
 const PALETTE = {
   dark: {
@@ -39,6 +41,7 @@ const PALETTE = {
     bunting: ["#8f5a66", "#9c8650", "#5d7a62", "#6f5d86", "#a0705a"],
     bulb: "#ffe0a0",
     lit: true,
+    wings: ["#e9d7a8", "#cbb6e6"],
   },
   light: {
     layers: [
@@ -56,6 +59,7 @@ const PALETTE = {
     bunting: ["#d4899a", "#e0b84f", "#8fb59a", "#a8a0d4", "#e9a07a", "#f5efe2"],
     bulb: "#fffaf0",
     lit: false,
+    wings: ["#d4899a", "#e0b84f"],
   },
 } as const;
 type Pal = (typeof PALETTE)[Tone];
@@ -63,6 +67,7 @@ type Pal = (typeof PALETTE)[Tone];
 type Blade = { x: number; h: number; w: number; layer: number; colour: number; phase: number; lean: number; b: number; v: number; flower: number; petals: number };
 type Speck = { x: number; y: number; r: number; vx: number; vy: number; phase: number; a: number; spin: number; rot: number; colour: number; depth: number };
 type Hang = { u: number; kind: "bulb" | "flag"; colour: number; a: number; v: number; len: number };
+type Fly = { x: number; y: number; vx: number; vy: number; phase: number; size: number };
 type Swag = { x0: number; x1: number; y0: number; y1: number; sag: number; phase: number; hangs: Hang[] };
 
 function rand(seed: number) {
@@ -86,6 +91,7 @@ export function Meadow({
   height = 190,
   seed = 7,
   glowAt = "12% -20%",
+  glow = true,
 }: {
   tone: Tone;
   variant?: SceneVariant;
@@ -93,6 +99,7 @@ export function Meadow({
   seed?: number;
   /** where the sun or moon sits, just out of shot (CSS position) */
   glowAt?: string;
+  glow?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
@@ -112,6 +119,7 @@ export function Meadow({
     let blades: Blade[] = [];
     let specks: Speck[] = [];
     let swags: Swag[] = [];
+    let flies: Fly[] = [];
     let pal: Pal = PALETTE[tone];
     const pointer = { x: -9999, y: -9999, vx: 0, on: false };
 
@@ -129,6 +137,10 @@ export function Meadow({
       const rnd = rand(seed);
       blades = [];
       swags = [];
+      flies =
+        variant === "butterflies"
+          ? [0, 1].map((i) => ({ x: W * (0.62 + i * 0.05), y: H * (0.3 + i * 0.06), vx: 0, vy: 0, phase: rnd() * 6, size: i ? 0.9 : 1 }))
+          : [];
 
       if (variant === "meadow") {
         const field = Math.min(height * (W < 600 ? 0.7 : 1), H * 0.5);
@@ -137,7 +149,9 @@ export function Meadow({
         counts.forEach((n, layer) => {
           for (let i = 0; i < n; i++) {
             const tall = 0.45 + layer * 0.22;
-            const flower = layer > 0 && rnd() < (layer === 2 ? 0.04 : 0.02) ? 1 + Math.floor(rnd() * 5) : 0;
+            // a short strip (the start page) is the quiet version: fewer flowers and specks
+            const quiet = height < 100 ? 0.45 : 1;
+            const flower = layer > 0 && rnd() < (layer === 2 ? 0.04 : 0.02) * quiet ? 1 + Math.floor(rnd() * 5) : 0;
             blades.push({
               x: rnd() * (W + 40) - 20,
               // uneven tops: mostly mid-height, the odd tall wisp
@@ -189,7 +203,7 @@ export function Meadow({
       const nSpecks = Math.round(
         Math.min(
           70,
-          variant === "petals" ? W / 34 : variant === "lanterns" ? W / 52 : variant === "festoon" ? W / 46 : W / 22
+          variant === "petals" ? W / 34 : variant === "butterflies" ? W / 110 : variant === "lanterns" ? W / 52 : variant === "festoon" ? W / 46 : W / (height < 100 ? 70 : 22)
         )
       );
       specks = Array.from({ length: nSpecks }, () => {
@@ -445,6 +459,68 @@ export function Meadow({
       }
     };
 
+    const drawFlies = () => {
+      const [lead, mate] = flies;
+      if (!lead) return;
+      // the leader wanders a slow loop over the band; the other keeps close,
+      // circling it. Both come over to look when the pointer settles nearby.
+      let tx = W * (0.55 + Math.sin(t * 0.0021) * 0.32 + Math.sin(t * 0.0047 + 1) * 0.08);
+      let ty = H * (0.42 + Math.sin(t * 0.0033 + 2) * 0.26 + Math.cos(t * 0.0061) * 0.06);
+      if (pointer.on) {
+        const d = Math.hypot(pointer.x - lead.x, pointer.y - lead.y);
+        if (d < 260) {
+          tx = pointer.x + Math.cos(t * 0.02) * 46;
+          ty = pointer.y - 30 + Math.sin(t * 0.026) * 26;
+        }
+      }
+      const steer = (f: Fly, x: number, y: number, k: number) => {
+        f.vx += (x - f.x) * k + Math.sin(t * 0.09 + f.phase) * 0.06;
+        f.vy += (y - f.y) * k + Math.cos(t * 0.11 + f.phase) * 0.08;
+        f.vx *= 0.955;
+        f.vy *= 0.955;
+        f.x += f.vx;
+        f.y += f.vy;
+      };
+      steer(lead, tx, ty, 0.0016);
+      steer(mate, lead.x + Math.cos(t * 0.03) * 34, lead.y + Math.sin(t * 0.037) * 22, 0.004);
+      flies.forEach((f, i) => {
+        const flap = Math.sin(t * 0.32 + f.phase);
+        const open = 0.18 + 0.82 * Math.abs(flap);
+        const s = f.size * (W < 600 ? 0.8 : 1);
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(Math.max(-0.5, Math.min(0.5, f.vx * 0.25)));
+        if (pal.lit && halo) {
+          ctx.globalAlpha = 0.5;
+          ctx.drawImage(halo, -26, -26, 52, 52);
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = pal.wings[i % pal.wings.length];
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.scale(side * open, 1);
+          ctx.globalAlpha = 0.92;
+          ctx.beginPath();
+          ctx.ellipse(6.5 * s, -4.5 * s, 7 * s, 5.2 * s, -0.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.75;
+          ctx.beginPath();
+          ctx.ellipse(4.6 * s, 3.8 * s, 4.4 * s, 3.4 * s, 0.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = pal.lit ? "rgba(255, 246, 220, 0.8)" : "rgba(50, 44, 40, 0.75)";
+        ctx.lineWidth = 1.6 * s;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, -5 * s);
+        ctx.lineTo(0, 5 * s);
+        ctx.stroke();
+        ctx.restore();
+      });
+    };
+
     const drawSpecks = () => {
       for (const s of specks) {
         s.phase += 0.02;
@@ -488,7 +564,7 @@ export function Meadow({
             s.y = -10;
             s.x = Math.random() * W;
           }
-        } else if (variant === "festoon") {
+        } else if (variant === "festoon" || variant === "butterflies") {
           if (s.y < 0) {
             s.y = H;
             s.x = Math.random() * W;
@@ -526,6 +602,7 @@ export function Meadow({
       gust = Math.sin(t * 0.004) * 0.5 + Math.sin(t * 0.011 + 1.3) * 0.3;
       if (variant === "meadow") drawMeadow();
       if (variant === "festoon") drawFestoon();
+      if (variant === "butterflies") drawFlies();
       drawSpecks();
       pointer.vx *= 0.9;
     };
@@ -593,7 +670,7 @@ export function Meadow({
 
   return (
     <>
-      <div ref={glowRef} className="ww-glow" style={{ "--glow-at": glowAt } as React.CSSProperties} aria-hidden="true" />
+      {glow && <div ref={glowRef} className="ww-glow" style={{ "--glow-at": glowAt } as React.CSSProperties} aria-hidden="true" />}
       <canvas ref={canvasRef} className="ww-meadow" aria-hidden="true" />
     </>
   );

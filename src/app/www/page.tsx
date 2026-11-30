@@ -6,11 +6,15 @@ import { SITE_NAME, SITE_URL } from "@/lib/commercial/pricing";
 import { SiteHeader, SiteFooter } from "./_components/Chrome";
 import { FAQ } from "./_components/faq";
 import { SystemDemo } from "./_components/SystemDemo";
-import { Magnetic, Reveal, Sunlight } from "./_components/Interactive";
+import { Magnetic, Reveal } from "./_components/Interactive";
 import { getCopy } from "@/lib/commercial/copy";
 import { Meadow } from "./_components/Meadow";
 import { ScrollBuild } from "./_components/ScrollBuild";
 import { SignedLogo } from "./_components/SignedLogo";
+import { Inked } from "./_components/Ink";
+import { RoleCycle } from "./_components/RoleCycle";
+import { Breadth } from "./_components/Breadth";
+import { FaqChat } from "./_components/FaqChat";
 import { GalaxyButton } from "@/components/auth/GalaxyButton";
 import { BoardScene, BudgetScene, DayScene, GuestsScene, MessagesScene, PartyScene, TreeScene } from "./_components/Scenes";
 
@@ -91,6 +95,19 @@ const BREADTH = [
   "Day and night looks",
 ];
 
+const THEM = ["A page about the two of you", "An RSVP form", "A link to a gift list", "Then you’re back in the spreadsheet"];
+
+const US = [
+  "All of that, at your own address",
+  "RSVPs for every event, with dietary needs",
+  "Planning boards with votes, comments and winners",
+  "A budget that fills itself as you decide",
+  "Tasks, deadlines and reminders for the people helping",
+  "Private boards for the stag and hen",
+  "Emails from your own address, replies collected",
+  "The running order on every phone on the day",
+];
+
 const ROLES = [
   {
     who: "The two of you",
@@ -156,7 +173,7 @@ export default async function CommercialHome() {
       <main id="top">
         {/* ── hero ─────────────────────────────────────────── */}
         <section className="ww-hero">
-          <Sunlight />
+          <Meadow tone="light" variant="butterflies" seed={17} glow={false} />
           <Botanical seed={3} stems={4} width={220} height={360} spread={60} className="ww-hero-flora ww-hero-flora-l" />
           <div className="ww-wrap ww-hero-grid">
             <div className="ww-hero-copy">
@@ -165,7 +182,7 @@ export default async function CommercialHome() {
               </p>
               <h1 className="ww-h1">
                 {c("hero.title")}
-                <em>{c("hero.titleItalic")}</em>
+                <em><span className="ww-ink ww-ink-now">{c("hero.titleItalic")}</span></em>
               </h1>
               <p className="ww-lede">{c("hero.lede")}</p>
               <div className="ww-cta-row">
@@ -193,17 +210,20 @@ export default async function CommercialHome() {
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">Why this exists</p>
-              <h2 className="ww-h2">{c("why.title")}</h2>
+              <h2 className="ww-h2">
+                <Inked text={c("why.title")} phrase="easy bit" />
+              </h2>
               <p className="ww-sub">{c("why.body")}</p>
             </Reveal>
             <div className="ww-compare">
               <Reveal className="ww-compare-col ww-compare-them">
                 <p className="ww-compare-head">A typical wedding website</p>
                 <ul>
-                  <li>A page about the two of you</li>
-                  <li>An RSVP form</li>
-                  <li>A link to a gift list</li>
-                  <li>Then you&rsquo;re back in the spreadsheet</li>
+                  {THEM.map((t, i) => (
+                    <li key={t} style={{ "--i": i } as React.CSSProperties}>
+                      {t}
+                    </li>
+                  ))}
                 </ul>
               </Reveal>
               <Reveal className="ww-compare-col ww-compare-us" delay={120}>
@@ -211,14 +231,11 @@ export default async function CommercialHome() {
                   <LogoMark size={22} tone="light" /> Weddings Weddings
                 </p>
                 <ul>
-                  <li>All of that, at your own address</li>
-                  <li>RSVPs for every event, with dietary needs</li>
-                  <li>Planning boards with votes, comments and winners</li>
-                  <li>A budget that fills itself as you decide</li>
-                  <li>Tasks, deadlines and reminders for the people helping</li>
-                  <li>Private boards for the stag and hen</li>
-                  <li>Emails from your own address, replies collected</li>
-                  <li>The running order on every phone on the day</li>
+                  {US.map((t, i) => (
+                    <li key={t} style={{ "--i": i } as React.CSSProperties}>
+                      {t}
+                    </li>
+                  ))}
                 </ul>
               </Reveal>
             </div>
@@ -230,7 +247,9 @@ export default async function CommercialHome() {
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">What&rsquo;s inside</p>
-              <h2 className="ww-h2">{c("inside.title")}</h2>
+              <h2 className="ww-h2">
+                <Inked text={c("inside.title")} phrase="One system" />
+              </h2>
               <p className="ww-sub">{c("inside.body")}</p>
             </Reveal>
 
@@ -262,21 +281,12 @@ export default async function CommercialHome() {
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">And the rest</p>
-              <h2 className="ww-h2">{c("breadth.title")}</h2>
+              <h2 className="ww-h2">
+                <Inked text={c("breadth.title")} phrase="small things" colour="var(--w-gold)" />
+              </h2>
             </Reveal>
           </div>
-          <div className="ww-marquee" aria-hidden="true">
-            <div className="ww-marquee-row">
-              {[...BREADTH.slice(0, 10), ...BREADTH.slice(0, 10)].map((b, i) => (
-                <span key={i}>{b}</span>
-              ))}
-            </div>
-            <div className="ww-marquee-row rev">
-              {[...BREADTH.slice(10), ...BREADTH.slice(10)].map((b, i) => (
-                <span key={i}>{b}</span>
-              ))}
-            </div>
-          </div>
+          <Breadth items={BREADTH} />
           <ul className="ww-sr-only">
             {BREADTH.map((b) => (
               <li key={b}>{b}</li>
@@ -290,18 +300,12 @@ export default async function CommercialHome() {
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">For everyone involved</p>
-              <h2 className="ww-h2">{c("roles.title")}</h2>
-              <p className="ww-sub">One site, four very different views of it. Hover to see what each person gets.</p>
+              <h2 className="ww-h2">
+                <Inked text={c("roles.title")} phrase="right amount" colour="var(--w-rose)" />
+              </h2>
+              <p className="ww-sub">One site, four very different views of it. Each lights up in turn; point at one to stay on it.</p>
             </Reveal>
-            <div className="ww-roles">
-              {ROLES.map((r, i) => (
-                <Reveal key={r.who} delay={i * 80} className="ww-role">
-                  <p className="ww-role-who">{r.who}</p>
-                  <p className="ww-role-line">{r.line}</p>
-                  <p className="ww-role-detail">{r.detail}</p>
-                </Reveal>
-              ))}
-            </div>
+            <RoleCycle roles={ROLES} />
           </div>
         </section>
 
@@ -310,7 +314,9 @@ export default async function CommercialHome() {
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">Getting going</p>
-              <h2 className="ww-h2">{c("steps.title")}</h2>
+              <h2 className="ww-h2">
+                <Inked text={c("steps.title")} phrase="last dance" colour="var(--w-plum)" />
+              </h2>
             </Reveal>
             <ol className="ww-steps">
               {[
@@ -334,7 +340,9 @@ export default async function CommercialHome() {
           <div className="ww-wrap ww-alpha">
             <Reveal>
               <p className="ww-kicker">The alpha</p>
-              <h2 className="ww-h2">{c("alpha.title")}</h2>
+              <h2 className="ww-h2">
+                <Inked text={c("alpha.title")} phrase="small group of couples" colour="var(--w-teal)" />
+              </h2>
               <p className="ww-sub">{c("alpha.body")}</p>
             </Reveal>
             <Reveal className="ww-alpha-card" delay={120}>
@@ -356,16 +364,13 @@ export default async function CommercialHome() {
           <div className="ww-wrap ww-narrow">
             <Reveal>
               <p className="ww-kicker">Questions</p>
-              <h2 className="ww-h2">Good to know</h2>
+              <h2 className="ww-h2">
+                Good to <span className="ww-ink">know</span>
+              </h2>
             </Reveal>
-            <div className="ww-faq">
-              {FAQ.map((f) => (
-                <details key={f.q}>
-                  <summary>{f.q}</summary>
-                  <p>{f.a}</p>
-                </details>
-              ))}
-            </div>
+            <Reveal>
+              <FaqChat items={FAQ} />
+            </Reveal>
           </div>
         </section>
 
@@ -374,7 +379,11 @@ export default async function CommercialHome() {
           <Meadow tone="dark" variant="lanterns" seed={43} glowAt="50% 125%" />
           <div className="ww-wrap ww-final-inner">
             <SignedLogo size={104} />
-            <h2 className="ww-h2">{c("final.title")}</h2>
+            <Reveal>
+              <h2 className="ww-h2">
+                <Inked text={c("final.title")} phrase="somewhere to live" />
+              </h2>
+            </Reveal>
             <span className="ww-final-cta">
               <GalaxyButton href={start} type="button">
                 Start your wedding site
