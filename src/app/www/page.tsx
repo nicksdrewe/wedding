@@ -8,6 +8,8 @@ import { FAQ } from "./_components/faq";
 import { SystemDemo } from "./_components/SystemDemo";
 import { Magnetic, Reveal, Sunlight } from "./_components/Interactive";
 import { getCopy } from "@/lib/commercial/copy";
+import { Meadow } from "./_components/Meadow";
+import { ScrollBuild } from "./_components/ScrollBuild";
 import { BoardScene, BudgetScene, DayScene, GuestsScene, MessagesScene, PartyScene, TreeScene } from "./_components/Scenes";
 
 export const dynamic = "force-dynamic";
@@ -184,7 +186,8 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── the gap ──────────────────────────────────────── */}
-        <section className="ww-section ww-dark">
+        <section className="ww-section ww-dark ww-has-meadow">
+          <Meadow tone="dark" seed={11} />
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">Why this exists</p>
@@ -229,26 +232,27 @@ export default async function CommercialHome() {
               <p className="ww-sub">{c("inside.body")}</p>
             </Reveal>
 
-            <div className="ww-chapters">
-              {CHAPTERS.map((ch, i) => (
-                <Reveal key={ch.key} className={`ww-chapter ${i % 2 ? "flip" : ""}`}>
-                  <div className={`ww-chapter-art tone-${ch.colour}`}>
-                    <ch.Scene />
-                  </div>
-                  <div className={`ww-chapter-copy tone-${ch.colour}`}>
-                    <p className="ww-chapter-kicker">{ch.kicker}</p>
-                    <h3>{c(`chapter.${ch.key}.title`)}</h3>
-                    <p>{c(`chapter.${ch.key}.body`)}</p>
-                    <ul>
-                      {ch.points.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </Reveal>
-              ))}
-            </div>
           </div>
+          <ScrollBuild
+            steps={CHAPTERS.map((ch) => ({
+              key: ch.key,
+              colour: ch.colour,
+              label: ch.kicker,
+              art: <ch.Scene />,
+              copy: (
+                <>
+                  <p className="ww-chapter-kicker">{ch.kicker}</p>
+                  <h3>{c(`chapter.${ch.key}.title`)}</h3>
+                  <p>{c(`chapter.${ch.key}.body`)}</p>
+                  <ul>
+                    {ch.points.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                </>
+              ),
+            }))}
+          />
         </section>
 
         {/* ── breadth ──────────────────────────────────────── */}
@@ -279,7 +283,8 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── who sees what ────────────────────────────────── */}
-        <section className="ww-section ww-section-tint">
+        <section className="ww-section ww-section-tint ww-has-meadow">
+          <Meadow tone="light" seed={29} />
           <div className="ww-wrap">
             <Reveal>
               <p className="ww-kicker">For everyone involved</p>
@@ -322,7 +327,8 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── alpha ────────────────────────────────────────── */}
-        <section id="alpha" className="ww-section ww-section-tint">
+        <section id="alpha" className="ww-section ww-section-tint ww-has-petals">
+          <Meadow tone="light" variant="petals" seed={5} />
           <div className="ww-wrap ww-alpha">
             <Reveal>
               <p className="ww-kicker">The alpha</p>
@@ -362,8 +368,9 @@ export default async function CommercialHome() {
         </section>
 
         {/* ── last word ────────────────────────────────────── */}
-        <section className="ww-final">
+        <section className="ww-final ww-has-meadow">
           <Sunlight />
+          <Meadow tone="dark" seed={43} height={150} />
           <div className="ww-wrap ww-final-inner">
             <LogoMark size={64} tone="light" />
             <h2 className="ww-h2">{c("final.title")}</h2>

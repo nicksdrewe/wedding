@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoMark } from "@/components/LogoMark";
 import { SITE_NAME } from "@/lib/commercial/pricing";
+import { SkyToggle } from "./SkyToggle";
 
 export function SiteHeader({ base, minimal = false }: { base: string; minimal?: boolean }) {
   const home = base || "/";
@@ -12,17 +13,20 @@ export function SiteHeader({ base, minimal = false }: { base: string; minimal?: 
           <LogoMark size={34} />
           <span>{SITE_NAME}</span>
         </Link>
-        {!minimal && (
-          <nav className="ww-nav" aria-label="Main">
-            <a href={at("inside")}>Inside</a>
-            <a href={at("alpha")}>Alpha</a>
-            <a href={at("faq")}>Questions</a>
-            <Link href={`${base}/signin`}>Sign in</Link>
-            <Link href={`${base}/start`} className="ww-btn ww-btn-primary ww-btn-sm">
-              Start
-            </Link>
-          </nav>
-        )}
+        <div className="ww-header-end">
+          {!minimal && (
+            <nav className="ww-nav" aria-label="Main">
+              <a href={at("inside")}>Inside</a>
+              <a href={at("alpha")}>Alpha</a>
+              <a href={at("faq")}>Questions</a>
+              <Link href={`${base}/signin`}>Sign in</Link>
+              <Link href={`${base}/start`} className="ww-btn ww-btn-primary ww-btn-sm">
+                Start
+              </Link>
+            </nav>
+          )}
+          <SkyToggle />
+        </div>
       </div>
     </header>
   );

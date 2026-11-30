@@ -28,5 +28,15 @@ export const metadata: Metadata = {
 };
 
 export default function CommercialLayout({ children }: { children: React.ReactNode }) {
-  return <div className="ww-site">{children}</div>;
+  return (
+    <div className="ww-site" data-sky="day" suppressHydrationWarning>
+      {/* day or night before the first paint: the saved choice, else the time of day */}
+      <script
+        dangerouslySetInnerHTML={{
+          __html: `(function(){try{var s=localStorage.getItem("ww-sky"),h=new Date().getHours();document.currentScript.parentElement.setAttribute("data-sky",s==="day"||s==="night"?s:h>=7&&h<19?"day":"night")}catch(e){}})()`,
+        }}
+      />
+      {children}
+    </div>
+  );
 }
