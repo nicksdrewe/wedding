@@ -12,6 +12,7 @@ import { clearOptionWinner, markOptionWinner } from "@/lib/options/actions";
 import { formatCostRange, formatCurrency } from "@/lib/currency/format";
 import { OPTION_KINDS } from "@/lib/options/kinds";
 import { createCategoryPage, deleteCategoryPage, moveCategoryPage, updateCategoryPage } from "./actions";
+import { useOptionDrag } from "./CategoryTreeDnd";
 
 // One category in the tree. Its cost is never typed in — it arrives already
 // worked out from its options and everything nested inside it
@@ -254,13 +255,15 @@ export function CategoryCard({
         <div className="border-t border-ink/8 px-3 py-2">
           {(() => {
             const opts = category.options ?? [];
-            const winner = opts.find((o) => o.isWinner);
-            const list = winner && !showAll ? [winner] : opts;
+            // Every winner shows (a package can have several); the rest fold away.
+            const winners = opts.filter((o) => o.isWinner);
+            const winner = winners.length > 0;
+            const list = winner && !showAll ? winners : opts;
             return (
               <>
                 <div className="flex flex-col gap-1.5">
                   {list.map((o) => (
-                    <div key={o.id} data-lit={o.isWinner ? "true" : undefined} className={`rounded-lg p-1.5 ${o.isWinner ? "bg-accent/10 ring-1 ring-accent/40" : o.rejected ? "opacity-55" : ""}`}>
+                    <OptionTablet key={o.id} optionId={o.id} categoryId={category.id} lit={o.isWinner} className={`rounded-lg p-1.5 ${o.isWinner ? "bg-accent/10 ring-1 ring-accent/40" : o.rejected ? "opacity-55" : ""}`}>
                     <div className="flex items-center gap-2">
                       {o.coverImageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -297,12 +300,12 @@ export function CategoryCard({
                       revalidate={board.revalidate}
                       className="mt-1"
                     />
-                    </div>
+                    </OptionTablet>
                   ))}
                 </div>
-                {winner && opts.length > 1 && (
+                {winner && opts.length > winners.length && (
                   <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-1 font-serif text-[10px] tracking-[0.06em] text-ink-soft uppercase hover:text-sec">
-                    {showAll ? "Hide others" : `${opts.length - 1} other ${opts.length === 2 ? "option" : "options"}`}
+                    {showAll ? "Hide others" : `${opts.length - winners.length} other ${opts.length - winners.length === 1 ? "option" : "options"}`}
                   </button>
                 )}
               </>
@@ -380,6 +383,29 @@ export function CategoryCard({
         </form>
       )}
       {error && <p className="px-4 pb-3 font-reading text-xs text-alert">{error}</p>}
+    </div>
+  );
+}
+
+// One option inside a card. On the planning tree it can be picked up and
+// dropped on another category to move it there.
+function OptionTablet({
+  optionId,
+  categoryId,
+  lit,
+  className,
+  children,
+}: {
+  optionId: string;
+  categoryId: string;
+  lit: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const drag = useOptionDrag(optionId, categoryId);
+  return (
+    <div {...drag} data-lit={lit ? "true" : undefined} className={`${className} ${drag.className ?? ""}`}>
+      {children}
     </div>
   );
 }

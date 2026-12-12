@@ -255,3 +255,43 @@ export async function deleteHeadcount(key: string) {
   refreshPlanner();
   return { error: null };
 }
+
+// Drag and drop on the planning tree: move an option (a picture card or a
+// priced line) into another category's board, keeping its prices, photos,
+// votes and status. A winning picture card arriving where another card has
+// already won takes over, as choosing it there would.
+export async function moveOptionToCategory(optionId: string, categoryId: string) {
+  const parsed = z.object({ id: z.string().uuid(), category: z.string().uuid() }).parse({ id: optionId, category: categoryId });
+  const supabase = await createClient();
+
+  const { data: cat } = await supabase.from("category_pages").select("id, title").eq("id", parsed.category).maybeSingle();
+  if (!cat) return { error: "That category has gone. Refresh the page." };
+
+  let { data: group } = await supabase.from("option_groups").select("id").eq("category_page_id", cat.id).maybeSingle();
+  if (!group) {
+    const profile = await getCurrentProfile();
+    const { data: made, error } = await supabase
+      .from("option_groups")
+      .insert({ category_page_id: cat.id, title: cat.title, created_by: profile?.id ?? null })
+      .select("id")
+      .single();
+    if (error) return { error: error.message };
+    group = made;
+  }
+
+  const { data, error } = await supabase
+    .from("page_options")
+    .update({ option_group_id: group!.id })
+    .eq("id", parsed.id)
+    .select("id, is_winner");
+  if (error) return { error: error.message };
+  const no = refused(data, "where this option sits");
+  if (no) return { error: no };
+
+  if (data![0].is_winner) {
+    const rivalError = await demoteRivalCards(supabase, parsed.id);
+    if (rivalError) return { error: rivalError };
+  }
+  refreshPlanner();
+  return { error: null };
+}

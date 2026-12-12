@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { moveOptionToCategory } from "@/lib/options/line-items";
 import { moveCategoryPage, placeCategoryPage } from "./actions";
 
 // Drag and drop on the category tree (couple / board admin), as on the Big
@@ -11,6 +12,8 @@ import { moveCategoryPage, placeCategoryPage } from "./actions";
 //   same parent). Hold it there a moment and the two cards either side ease
 //   apart to make room;
 // * the "top level" strip: stand it on its own.
+// An option tablet inside a card can be picked up too and dropped on another
+// category, which moves the option there (BBQ lines into the BBQ category).
 // The card lifts off when picked up and settles with a little bounce where it lands.
 
 type Zone = "inside" | "before" | "after";
@@ -22,13 +25,14 @@ type Neighbours = { prev: string | null; next: string | null };
 type Ctx = {
   enabled: boolean;
   dragId: string | null;
+  dragOptionId: string | null;
   movingId: string | null;
   landedId: string | null;
   hover: Hover;
   topOver: boolean;
   gap: Gap;
   register: (id: string, el: HTMLElement | null, n: Neighbours) => void;
-  start: (id: string, e: React.DragEvent<HTMLElement>) => void;
+  start: (id: string, e: React.DragEvent<HTMLElement>, option?: { from: string }) => void;
   end: () => void;
   overCard: (id: string, e: React.DragEvent<HTMLElement>) => boolean;
   leaveCard: (id: string) => void;
@@ -51,6 +55,7 @@ export function TreeDndProvider({
   children: React.ReactNode;
 }) {
   const [dragId, setDragId] = useState<string | null>(null);
+  const [dragOptionId, setDragOptionId] = useState<string | null>(null);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [landedId, setLandedId] = useState<string | null>(null);
   const [hover, setHover] = useState<Hover>(null);
@@ -61,6 +66,8 @@ export function TreeDndProvider({
   const router = useRouter();
 
   const dragging = useRef<string | null>(null);
+  // Set while an option tablet (not a category) is held: the category it came from.
+  const optionFrom = useRef<string | null>(null);
   const hoverRef = useRef<Hover>(null);
   const els = useRef(new Map<string, { el: HTMLElement; n: Neighbours }>());
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,8 +80,10 @@ export function TreeDndProvider({
   const reset = useCallback(() => {
     clearHold();
     dragging.current = null;
+    optionFrom.current = null;
     hoverRef.current = null;
     setDragId(null);
+    setDragOptionId(null);
     setHover(null);
     setGap(null);
     setTopOver(false);
@@ -148,6 +157,7 @@ export function TreeDndProvider({
     return {
       enabled,
       dragId,
+      dragOptionId,
       movingId,
       landedId,
       hover,
@@ -157,8 +167,9 @@ export function TreeDndProvider({
         if (el) els.current.set(id, { el, n });
         else els.current.delete(id);
       },
-      start: (id, e) => {
+      start: (id, e, option) => {
         dragging.current = id;
+        optionFrom.current = option?.from ?? null;
         setError(null);
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", id);
@@ -175,12 +186,19 @@ export function TreeDndProvider({
         e.dataTransfer.setDragImage(lift, e.clientX - rect.left + 28, e.clientY - rect.top + 28);
         setTimeout(() => lift.remove(), 0);
         // Leave the card's own spot faded a frame later, after the ghost is taken.
-        requestAnimationFrame(() => setDragId(id));
+        requestAnimationFrame(() => (option ? setDragOptionId(id) : setDragId(id)));
       },
       end: reset,
       overCard: (id, e) => {
         const held = dragging.current;
-        if (!held || within(id, held)) return false;
+        if (!held) return false;
+        if (optionFrom.current) {
+          // An option goes into whichever category it's dropped on.
+          if (optionFrom.current === id) return false;
+          setHoverBoth({ id, zone: "inside", axis: "y" });
+          return true;
+        }
+        if (within(id, held)) return false;
         const axis = axisOf(id);
         const r = e.currentTarget.getBoundingClientRect();
         const f = axis === "x" ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
@@ -198,7 +216,7 @@ export function TreeDndProvider({
       },
       overTop: (on) => {
         const held = dragging.current;
-        const ok = !!held && parents[held] != null;
+        const ok = !!held && !optionFrom.current && parents[held] != null;
         if (on && ok) setHoverBoth(null);
         setTopOver(on && ok);
         return ok;
@@ -206,8 +224,13 @@ export function TreeDndProvider({
       drop: (to) => {
         const held = dragging.current;
         const h = hoverRef.current;
+        const isOption = optionFrom.current != null;
         reset();
         if (!held) return;
+        if (isOption) {
+          if (h && h.zone === "inside") commit(h.id, () => moveOptionToCategory(held, h.id));
+          return;
+        }
         if ("top" in to) {
           const fd = new FormData();
           fd.set("id", held);
@@ -226,7 +249,7 @@ export function TreeDndProvider({
         }
       },
     };
-  }, [enabled, dragId, movingId, landedId, hover, topOver, gap, parents, router, reset]);
+  }, [enabled, dragId, dragOptionId, movingId, landedId, hover, topOver, gap, parents, router, reset]);
 
   const showTop = enabled && dragId != null && parents[dragId] != null;
 
@@ -350,4 +373,31 @@ export function DragNode({
       {children}
     </div>
   );
+}
+
+// Props for an option tablet inside a category card: it can be picked up and
+// dropped on another category. Nothing when drag and drop is off.
+export function useOptionDrag(optionId: string, categoryId: string): React.HTMLAttributes<HTMLDivElement> & {
+  draggable?: boolean;
+  "data-dragging"?: boolean;
+} {
+  const ctx = useContext(TreeDnd);
+  if (!ctx?.enabled) return {};
+  return {
+    draggable: ctx.movingId == null,
+    "data-dragging": ctx.dragOptionId === optionId || undefined,
+    className: "cat-opt-drag",
+    onDragStart: (e) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select")) {
+        e.preventDefault();
+        return;
+      }
+      e.stopPropagation();
+      ctx.start(optionId, e, { from: categoryId });
+    },
+    onDragEnd: (e) => {
+      e.stopPropagation();
+      ctx.end();
+    },
+  };
 }
