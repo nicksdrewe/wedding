@@ -308,15 +308,81 @@
 }
 
 /* ── drag and drop (couple / board admin): CategoryTreeDnd.tsx ── */
-.cat-node[draggable="true"] { cursor: grab; }
+.cat-node[draggable="true"] {
+  cursor: grab;
+  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms ease, filter 200ms ease;
+}
 .cat-node[draggable="true"]:active { cursor: grabbing; }
-.cat-node[data-dragging="true"] { opacity: 0.45; }
+
+/* picked up: its old spot stays as a faded, dashed outline */
+.cat-node[data-dragging="true"] {
+  opacity: 0.35;
+  transform: scale(0.95);
+  filter: saturate(0.4);
+}
+.cat-node[data-dragging="true"] > .surface { outline: 2px dashed color-mix(in srgb, var(--sec) 55%, transparent); outline-offset: 4px; }
+
+/* the ghost under the pointer: tilted, with a deeper shadow */
+.cat-dnd-lift {
+  position: fixed;
+  top: -4000px;
+  left: -4000px;
+  padding: 28px;
+  pointer-events: none;
+}
+.cat-dnd-lift > .cat-node { transform: rotate(-2.5deg) scale(1.04); }
+.cat-dnd-lift > .cat-node > .surface {
+  box-shadow: 0 18px 40px -12px rgba(35, 37, 32, 0.35), 0 0 0 2px var(--sec);
+  background: var(--color-paper);
+}
+
+/* over the middle of a card: it opens to take the held one inside */
 .cat-node[data-drop="true"] > .surface {
   border-color: var(--sec);
   background: var(--sec-tint);
   box-shadow: 0 0 0 4px var(--sec-glow);
-  transform: scale(1.02);
+  transform: scale(1.03);
 }
+
+/* near an edge: a glowing bar shows where it will go… */
+.cat-node[data-edge]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  border-radius: 999px;
+  background: var(--sec);
+  box-shadow: 0 0 10px 2px var(--sec-glow);
+  animation: cat-dnd-bar 900ms ease-in-out infinite alternate;
+}
+.cat-node[data-edge][data-axis="x"]::before { top: 8%; bottom: 8%; width: 4px; }
+.cat-node[data-edge="before"][data-axis="x"]::before { left: -14px; }
+.cat-node[data-edge="after"][data-axis="x"]::before { right: -14px; }
+.cat-node[data-edge][data-axis="y"]::before { left: 8%; right: 8%; height: 4px; }
+.cat-node[data-edge="before"][data-axis="y"]::before { top: -9px; }
+.cat-node[data-edge="after"][data-axis="y"]::before { bottom: -9px; }
+@keyframes cat-dnd-bar { from { opacity: 0.55; } to { opacity: 1; } }
+
+/* …and held there a moment, the cards either side ease apart */
+.cat-node[data-shift="back"][data-axis="x"] { transform: translateX(-16px); }
+.cat-node[data-shift="fwd"][data-axis="x"] { transform: translateX(16px); }
+.cat-node[data-shift="back"][data-axis="y"] { transform: translateY(-10px); }
+.cat-node[data-shift="fwd"][data-axis="y"] { transform: translateY(10px); }
+
+/* dropped: waits for the server, then settles into its new place */
+.cat-node[data-moving="true"] { opacity: 0.6; animation: cat-dnd-wait 900ms ease-in-out infinite alternate; }
+@keyframes cat-dnd-wait { from { opacity: 0.45; } to { opacity: 0.8; } }
+.cat-node[data-landed="true"] { animation: cat-dnd-land 620ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.cat-node[data-landed="true"] > .surface { animation: cat-dnd-land-glow 900ms ease-out; }
+@keyframes cat-dnd-land {
+  0% { transform: translateY(-14px) scale(1.06) rotate(-1.5deg); }
+  60% { transform: translateY(2px) scale(0.99); }
+  100% { transform: none; }
+}
+@keyframes cat-dnd-land-glow {
+  from { box-shadow: 0 0 0 5px var(--sec-glow), 0 14px 30px -14px rgba(35, 37, 32, 0.35); }
+  to { box-shadow: var(--shadow-1, none); }
+}
+
 .cat-dnd-hint {
   margin-top: 1rem;
   font-family: var(--font-serif);
@@ -333,6 +399,14 @@
   font-family: var(--font-serif);
   font-size: 13px;
   color: var(--sec);
+  animation: cat-dnd-in 220ms ease-out;
   transition: background 150ms, border-color 150ms, box-shadow 150ms;
 }
 .cat-dnd-top[data-drop="true"] { border-color: var(--sec); background: var(--sec-tint); box-shadow: 0 0 0 4px var(--sec-glow); }
+@keyframes cat-dnd-in { from { opacity: 0; transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-node[draggable="true"], .cat-dnd-top { transition: none; animation: none; }
+  .cat-node[data-shift], .cat-node[data-dragging="true"], .cat-dnd-lift > .cat-node { transform: none; }
+  .cat-node[data-landed="true"], .cat-node[data-landed="true"] > .surface, .cat-node[data-moving="true"], .cat-node[data-edge]::before { animation: none; }
+}

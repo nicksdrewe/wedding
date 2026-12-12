@@ -121,6 +121,68 @@ export async function moveCategoryPage(formData: FormData) {
   return { error: null };
 }
 
+// Drag and drop: put a category just before or after another one, among that
+// one's siblings (moving it under the same parent if it lived elsewhere), and
+// renumber the siblings so the order sticks. Couple / board admin, as moving.
+export async function placeCategoryPage(id: string, targetId: string, side: "before" | "after") {
+  const parsed = z
+    .object({ id: z.string().uuid(), targetId: z.string().uuid(), side: z.enum(["before", "after"]) })
+    .parse({ id, targetId, side });
+  if (parsed.id === parsed.targetId) return { error: null };
+
+  const supabase = await createClient();
+  const { data: rows } = await supabase
+    .from("category_pages")
+    .select("id, parent_id, board_tag, slug")
+    .in("id", [parsed.id, parsed.targetId]);
+  const me = rows?.find((r) => r.id === parsed.id);
+  const target = rows?.find((r) => r.id === parsed.targetId);
+  if (!me || !target) return { error: "That category has gone. Refresh the page." };
+
+  let siblingsQuery = supabase.from("category_pages").select("id, sort_order, title").neq("id", parsed.id);
+  siblingsQuery = target.parent_id ? siblingsQuery.eq("parent_id", target.parent_id) : siblingsQuery.is("parent_id", null);
+  siblingsQuery = target.board_tag ? siblingsQuery.eq("board_tag", target.board_tag) : siblingsQuery.is("board_tag", null);
+  const { data: siblings, error: sibError } = await siblingsQuery;
+  if (sibError) return { error: sibError.message };
+
+  const ordered = (siblings ?? []).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.title.localeCompare(b.title)).map((r) => r.id);
+  const at = ordered.indexOf(parsed.targetId);
+  ordered.splice(side === "before" ? at : at + 1, 0, parsed.id);
+
+  // A new parent first (the database refuses one inside itself), then the order.
+  if (me.parent_id !== target.parent_id) {
+    const { data: moved, error } = await supabase
+      .from("category_pages")
+      .update({ parent_id: target.parent_id })
+      .eq("id", parsed.id)
+      .select("slug")
+      .maybeSingle();
+    if (error) return { error: error.message.includes("inside itself") ? "A category can't be moved inside itself." : error.message };
+    if (!moved) return { error: "Only the couple can move a category." };
+    let parentKey = "categories";
+    if (target.parent_id) {
+      const { data: parent } = await supabase.from("category_pages").select("slug").eq("id", target.parent_id).maybeSingle();
+      if (parent) parentKey = `categories:${parent.slug}`;
+    }
+    await supabase.from("page_registry").update({ parent_page_key: parentKey }).eq("page_key", `categories:${moved.slug}`);
+  }
+
+  const current = new Map((siblings ?? []).map((r) => [r.id, r.sort_order ?? 0]));
+  const updates = ordered
+    .map((rowId, i) => ({ rowId, sort: (i + 1) * 10 }))
+    .filter(({ rowId, sort }) => rowId === parsed.id || current.get(rowId) !== sort);
+  const results = await Promise.all(
+    updates.map(({ rowId, sort }) => supabase.from("category_pages").update({ sort_order: sort }).eq("id", rowId).select("id"))
+  );
+  const failed = results.find((r) => r.error || !r.data?.length);
+  if (failed) return { error: failed.error?.message ?? "Only the couple can reorder categories." };
+
+  revalidatePath("/categories", "layout");
+  revalidatePath("/project", "layout");
+  revalidatePath("/budget");
+  return { error: null };
+}
+
 const updateCategoryPageSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1),

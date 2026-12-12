@@ -61,12 +61,12 @@ export function CategoriesView({
   // How far a branch has been decided (drives the glowing route).
   const lit = (n: CategoryNode) => (n.decisions === 0 ? "none" : n.decided === n.decisions ? "true" : n.decided > 0 ? "partial" : "none");
 
-  const branch = (node: CategoryNode) => (
+  const branch = (node: CategoryNode, prev: string | null = null, next: string | null = null) => (
     <li key={node.id} data-lit={lit(node)}>
-      <DragNode id={node.id} className={`cat-node ${node.children.length > 0 ? "cat-node--parent" : ""}`}>
+      <DragNode id={node.id} prev={prev} next={next} className={`cat-node ${node.children.length > 0 ? "cat-node--parent" : ""}`}>
         {card(node)}
       </DragNode>
-      {node.children.length > 0 && <ul>{node.children.map(branch)}</ul>}
+      {node.children.length > 0 && <ul>{node.children.map((c, i, all) => branch(c, all[i - 1]?.id ?? null, all[i + 1]?.id ?? null))}</ul>}
       {node.hiddenFromMe && <div className="cat-hidden-line" aria-hidden="true" />}
     </li>
   );
@@ -102,7 +102,7 @@ export function CategoriesView({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {singles.map((node, i) => (
                   <div key={node.id} className="rise" data-lit={lit(node)} style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
-                    <DragNode id={node.id} className="cat-node">
+                    <DragNode id={node.id} prev={singles[i - 1]?.id ?? null} next={singles[i + 1]?.id ?? null} className="cat-node">
                       {card(node)}
                     </DragNode>
                   </div>
