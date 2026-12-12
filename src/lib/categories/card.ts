@@ -30,6 +30,7 @@ export function toCardData(node: CategoryNode) {
             id: o.id,
             name: o.name,
             isWinner: o.isWinner,
+            rejected: o.status === "rejected",
             coverImageUrl: o.coverImageUrl ?? null,
             costsHidden: o.costsHidden,
             figure: o.actual ?? o.min,

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { notifyWinnerChosen } from "@/lib/push/send";
 import { getCurrentProfile } from "@/lib/auth/roles";
 import { computeOptionTotals } from "./totals";
+import { demoteRivalCards } from "./rivals";
 
 // Options mode: the same mechanism drives comparisons both on category pages
 // (Venue, Flowers...) and standalone inside Project Management (stag do
@@ -335,14 +336,7 @@ export async function selectWinner(
       }
     }
 
-    if (option.option_date) {
-      await supabase.from("diary_entries").insert({
-        title: `${option.name} — selected`,
-        entry_date: option.option_date,
-        source: "page_option",
-        category_page_id: categoryPageId,
-      });
-    }
+    // The diary entry for a dated winner is kept by the database (0066).
 
     if (option.contact_name) {
       await supabase.from("category_contacts").insert({
@@ -390,11 +384,10 @@ export async function markOptionWinner(optionId: string) {
 
   const categoryPageId = group?.category_page_id ?? null;
 
-  const { error: clearError } = await supabase
-    .from("page_options")
-    .update({ is_winner: false })
-    .eq("option_group_id", option.option_group_id);
-  if (clearError) return { error: clearError.message };
+  // Choosing a picture card un-chooses any other winning card; priced lines
+  // can win side by side (see demoteRivalCards).
+  const rivalError = await demoteRivalCards(supabase, optionId);
+  if (rivalError) return { error: rivalError };
 
   const { error: winError } = await supabase
     .from("page_options")
@@ -405,33 +398,7 @@ export async function markOptionWinner(optionId: string) {
   // Standalone (Project Management) groups have no category to roll into —
   // per the brief, their winner is informational only.
   if (categoryPageId) {
-    if (option.option_date) {
-      // Keyed on category_page_id + source, not title: option_groups_one_
-      // per_category (0004) guarantees at most one options comparison per
-      // category, so at most one page_option-sourced diary entry ever
-      // applies here — this survives the option being renamed later.
-      const { data: existingEntry, error: entryLookupError } = await supabase
-        .from("diary_entries")
-        .select("id")
-        .eq("category_page_id", categoryPageId)
-        .eq("source", "page_option")
-        .maybeSingle();
-      if (entryLookupError) return { error: entryLookupError.message };
-
-      const { error: diaryError } = existingEntry
-        ? await supabase
-            .from("diary_entries")
-            .update({ title: option.name, entry_date: option.option_date })
-            .eq("id", existingEntry.id)
-        : await supabase.from("diary_entries").insert({
-            title: option.name,
-            entry_date: option.option_date,
-            source: "page_option",
-            category_page_id: categoryPageId,
-          });
-      if (diaryError) return { error: diaryError.message };
-    }
-
+    // Its diary entry (when it has a date) is kept by the database (0066).
     const { data: costItems, error: itemsError } = await supabase
       .from("option_cost_items")
       .select("amount, kind")
@@ -574,9 +541,8 @@ export async function moveOption(optionId: string, targetCategoryId: string, rev
 }
 
 // Take the winner mark off an option (chosen by accident, or things changed).
-// The category goes back to being undecided: its cost reverts to the range
-// across its options, and the diary date that choosing a winner added is
-// removed. Same rule as choosing one: on a category board that is the couple's
+// It goes back to being considered: it stops counting, and the diary date
+// that choosing it added is removed. Same rule as choosing one: on a category board that is the couple's
 // call (enforced by the database).
 export async function clearOptionWinner(optionId: string) {
   const id = z.string().uuid().parse(optionId);
@@ -598,11 +564,7 @@ export async function clearOptionWinner(optionId: string) {
   if (error) return { error: error.message };
   if (!cleared || cleared.length === 0) return { error: "You can't change the winner here." };
 
-  const { data: group } = await supabase.from("option_groups").select("category_page_id").eq("id", option.option_group_id).maybeSingle();
-  if (group?.category_page_id) {
-    // The diary date added when this category's winner was chosen.
-    await supabase.from("diary_entries").delete().eq("category_page_id", group.category_page_id).eq("source", "page_option");
-  }
+  // Its diary entry goes with it (the database keeps that in step, 0066).
 
   revalidatePath("/categories", "layout");
   revalidatePath("/budget");

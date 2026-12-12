@@ -11,7 +11,7 @@ import { coverImageOf } from "@/lib/options/cover";
 import { categoryKeyChain, resolvePermission, type ResolvedPermission } from "@/lib/permissions/resolve";
 import { fetchCategoryRows } from "./rows";
 import type { BoardKey } from "./boards";
-import { buildCategoryTree, type CategoryInput, type CategoryNode } from "./tree";
+import { buildCategoryTree, type CategoryInput, type CategoryNode, type OptionStatus } from "./tree";
 
 // Server-only: loads every category this person can see, with its options'
 // figures, and returns the tree with costs rolled up (see ./tree.ts). One set
@@ -36,7 +36,13 @@ type CostEmbed = {
 
 // board = null loads the main wedding's categories; 'groomsman' / 'bridesmaid'
 // loads that stag or hen board's own tree (0047_board_categories.sql).
-export async function loadCategoryTree(profile: Profile | null, board: BoardKey | null = null): Promise<CategoryTree> {
+// onlySource keeps just the options from one source (the budget page's
+// filter); everything else about the tree is unchanged.
+export async function loadCategoryTree(
+  profile: Profile | null,
+  board: BoardKey | null = null,
+  onlySource: string | null = null
+): Promise<CategoryTree> {
   const supabase = await createClient();
   const admin = profile && profile.role !== "couple" ? createAdminClient(await getWeddingId()) : null;
   // Everything independent is fetched at once.
@@ -48,7 +54,7 @@ export async function loadCategoryTree(profile: Profile | null, board: BoardKey 
     supabase
       .from("option_groups")
       .select(
-        "id, category_page_id, page_options(id, name, is_winner, latitude, longitude, page_option_images(image_url, sort_order), page_option_costs(predicted_cost_min, predicted_cost_max, actual_cost, currency), option_cost_items(amount, kind))"
+        "id, category_page_id, page_options(id, name, is_winner, status, source, latitude, longitude, page_option_images(image_url, sort_order), page_option_costs(predicted_cost_min, predicted_cost_max, actual_cost, currency), option_cost_items(amount, kind))"
       )
       .not("category_page_id", "is", null),
     getFxRates(),
@@ -93,6 +99,7 @@ export async function loadCategoryTree(profile: Profile | null, board: BoardKey 
     const raw = Array.isArray(g.page_options) ? g.page_options : g.page_options ? [g.page_options] : [];
     const list = optionsByCategory.get(g.category_page_id) ?? [];
     for (const o of raw) {
+      if (onlySource != null && (o.source ?? "") !== onlySource) continue;
       const costs = readOptionCosts(o);
       const items = ((o.option_cost_items ?? []) as { amount: number | string; kind: "cost" | "income" }[]).map(
         (i): CostItem => ({ amount: Number(i.amount), kind: i.kind })
@@ -112,6 +119,12 @@ export async function loadCategoryTree(profile: Profile | null, board: BoardKey 
         id: o.id,
         name: o.name,
         isWinner: !!o.is_winner,
+        status: (o.status ?? (o.is_winner ? "winner" : "considering")) as OptionStatus,
+        source: o.source ?? null,
+        native:
+          totals && (totals.totalActual ?? totals.totalMin) != null
+            ? { amount: (totals.totalActual ?? totals.totalMin) as number, currency: costs.currency }
+            : null,
         min: gbp(totals?.totalMin ?? null),
         max: gbp(totals?.totalMax ?? null),
         actual: gbp(totals?.totalActual ?? null),
@@ -148,7 +161,8 @@ export async function loadCategoryTree(profile: Profile | null, board: BoardKey 
       hiddenFromMe: rowById.get(c.id)?.hidden_from_couple === true && profile?.role === "couple",
       costAccess: permissions.get(c.id)?.costAccess ?? false,
       options: optionsByCategory.get(c.id) ?? [],
-      legacy: lo != null && hi != null ? { min: lo, max: hi, actual: lActual } : null,
+      // A typed-in figure isn't from any source, so the source filter drops it.
+      legacy: onlySource == null && lo != null && hi != null ? { min: lo, max: hi, actual: lActual } : null,
     };
   });
 

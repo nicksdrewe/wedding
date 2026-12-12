@@ -23,8 +23,6 @@ import {
 import {
   addOptionImage,
   deleteOption,
-  clearOptionWinner,
-  markOptionWinner,
   moveOption,
   removeOptionImage,
 } from "@/lib/options/actions";
@@ -36,6 +34,8 @@ import { computeOptionTotals } from "@/lib/options/totals";
 import { normalizeExternalUrl } from "@/lib/url";
 import { CostItemsPanel, type CostItemRow, type LinkableCategory, type CostItemLinkInfo } from "./CostItemsPanel";
 import { EditOptionForm } from "./EditOptionForm";
+import { StatusControl } from "./StatusControl";
+import type { LineStatus } from "@/lib/options/line-items";
 import type { OptionFields } from "@/lib/options/kinds";
 import { Feedback, FeedbackSummary } from "@/components/feedback/Feedback";
 import type { FeedbackData } from "@/lib/feedback/types";
@@ -68,6 +68,9 @@ export type OptionDetail = {
   nights: number | null;
   sleeps: number | null;
   is_winner: boolean;
+  // winner | considering | rejected (0066); rejected cards stay, greyed.
+  status?: LineStatus;
+  status_reason?: string | null;
   images: OptionImage[];
 };
 
@@ -124,7 +127,7 @@ export function OptionCard({
   return (
     <div
       className={`surface overflow-hidden transition-[box-shadow,border-color] duration-200 ${
-        option.is_winner ? "route-glow !border-2 !border-accent" : ""
+        option.is_winner ? "route-glow !border-2 !border-accent" : option.status === "rejected" ? "opacity-60 grayscale-[0.6]" : ""
       }`}
     >
       {/* Disclosure renders only its first two children (trigger + content), so
@@ -159,9 +162,12 @@ export function OptionCard({
             )}
           </div>
           <div className="p-4">
-            <p className="font-serif text-sm font-semibold text-ink">{option.name}</p>
+            <p className={`font-serif text-sm font-semibold text-ink ${option.status === "rejected" ? "line-through decoration-ink/40" : ""}`}>
+              {option.name}
+              {option.status === "rejected" && <span className="chip ml-2 !py-0 align-middle !text-[10px] !no-underline">Rejected</span>}
+            </p>
             {!option.costs_hidden && (
-              <p className="mt-1 font-reading text-[13px] text-ink-soft">
+              <p className={`mt-1 font-reading text-[13px] text-ink-soft ${option.status === "rejected" ? "line-through decoration-ink/40" : ""}`}>
                 {formatCostRange(totals.headlineMin, totals.headlineMax, option.currency)} predicted
                 {totals.headlineActual != null ? ` · ${formatCurrency(totals.headlineActual, option.currency)} actual` : ""}
               </p>
@@ -306,28 +312,10 @@ function OptionDetailPanel({
   useEffect(() => {
     if (editSignal > 0) setEditing(true);
   }, [editSignal]);
-  const [winnerPending, startWinnerTransition] = useTransition();
   const [imagePending, startImageTransition] = useTransition();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [, startRemoveTransition] = useTransition();
   const [deletePending, startDeleteTransition] = useTransition();
-
-  function handleMarkWinner() {
-    setError(null);
-    startWinnerTransition(async () => {
-      const result = await markOptionWinner(option.id);
-      if (result.error) setError(result.error);
-    });
-  }
-
-  function handleClearWinner() {
-    if (!window.confirm("Remove this as the winner? The category goes back to undecided.")) return;
-    setError(null);
-    startWinnerTransition(async () => {
-      const result = await clearOptionWinner(option.id);
-      if (result.error) setError(result.error);
-    });
-  }
 
   function handleUploaded(url: string) {
     setError(null);
@@ -550,26 +538,12 @@ function OptionDetailPanel({
       {isCouple && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {canPickWinner && (
-          <button
-            type="button"
-            onClick={option.is_winner ? handleClearWinner : handleMarkWinner}
-            disabled={winnerPending}
-            className={`flex items-center gap-1.5 rounded-full px-4.5 py-2 font-serif text-xs transition disabled:opacity-70 ${
-              option.is_winner
-                ? "bg-accent text-cream"
-                : "border border-ink/20 text-ink-soft hover:border-ink/40"
-            }`}
-          >
-            {option.is_winner ? (
-              <>
-                <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> {winnerPending ? "Removing…" : "Winner · remove"}
-              </>
-            ) : winnerPending ? (
-              "Marking…"
-            ) : (
-              "Mark as winner"
-            )}
-          </button>
+            <StatusControl
+              optionId={option.id}
+              status={option.status ?? (option.is_winner ? "winner" : "considering")}
+              reason={option.status_reason}
+              revalidate={revalidate}
+            />
           )}
           <button
             type="button"

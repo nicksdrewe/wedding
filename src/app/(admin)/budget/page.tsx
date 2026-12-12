@@ -10,6 +10,7 @@ import { getEffectivePermission } from "@/lib/permissions/actions";
 import { getCurrentWedding } from "@/lib/wedding/current";
 import { createClient } from "@/lib/supabase/server";
 import { BudgetInput } from "./BudgetInput";
+import { Headcounts } from "./Headcounts";
 
 // How a spend compares with a budget the couple typed in. No budget, no
 // verdict: the predicted range comes from the same option prices as the
@@ -28,8 +29,11 @@ function verdict(budget: number | null, actual: number, predictedMax: number): V
 }
 
 const money = (n: number) => `£${Math.round(n).toLocaleString("en-GB")}`;
+const exact = (n: number, currency: "GBP" | "EUR") =>
+  new Intl.NumberFormat("en-GB", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const NO_SOURCE = "No source";
 
-export default async function BudgetPage() {
+export default async function BudgetPage({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
   const profile = await getCurrentProfile();
   const permission = await getEffectivePermission("budget", profile);
   if (!permission.pageAccess) redirect("/no-access");
@@ -37,8 +41,52 @@ export default async function BudgetPage() {
 
   // Spend and predictions are worked out from the options in every category
   // (lib/categories), in pounds. Budgets are typed in by the couple (0064).
-  const { roots } = await loadCategoryTree(profile);
+  // ?source= narrows every figure to the lines from one source.
+  const wanted = (await searchParams).source?.trim() || null;
+  const full = await loadCategoryTree(profile);
+  const fullNodes = flattenTree(full.roots).filter((n) => n.costAccess);
+  const sourceNames = [...new Set(fullNodes.flatMap((n) => n.options.map((o) => o.source ?? NO_SOURCE)))];
+  const filter = wanted && sourceNames.includes(wanted) ? wanted : null;
+  const { roots } = filter ? await loadCategoryTree(profile, null, filter === NO_SOURCE ? "" : filter) : full;
   const all = flattenTree(roots);
+
+  // What each source adds up to, and what's been cut (rejected lines).
+  type SourceSum = { name: string; gbp: number; native: Map<string, number>; winners: number; considering: number; rejected: number; cut: number };
+  const bySource = new Map<string, SourceSum>();
+  let cutTotal = 0;
+  for (const n of fullNodes) {
+    for (const o of n.options) {
+      if (o.costsHidden) continue;
+      const name = o.source ?? NO_SOURCE;
+      const row = bySource.get(name) ?? { name, gbp: 0, native: new Map(), winners: 0, considering: 0, rejected: 0, cut: 0 };
+      const status = o.status ?? (o.isWinner ? "winner" : "considering");
+      const figure = o.actual ?? o.min ?? 0;
+      if (status === "winner") {
+        row.winners += 1;
+        row.gbp += figure;
+        if (o.native) row.native.set(o.native.currency, (row.native.get(o.native.currency) ?? 0) + o.native.amount);
+      } else if (status === "rejected") {
+        row.rejected += 1;
+        row.cut += figure;
+        if (!filter || name === filter) cutTotal += figure;
+      } else row.considering += 1;
+      bySource.set(name, row);
+    }
+  }
+  const sources = [...bySource.values()].sort((a, b) => (a.name === NO_SOURCE ? 1 : b.name === NO_SOURCE ? -1 : b.gbp - a.gbp));
+  const showSources = sources.some((r) => r.name !== NO_SOURCE);
+
+  const { data: headcountRows } = await (await createClient())
+    .from("planner_headcounts")
+    .select("key, label, value")
+    .order("sort_order");
+  const { data: linkedRows } = await (await createClient()).from("page_options").select("headcount_key").not("headcount_key", "is", null);
+  const headcounts = (headcountRows ?? []).map((h) => ({
+    key: h.key as string,
+    label: h.label as string,
+    value: Number(h.value),
+    linked: (linkedRows ?? []).filter((r) => r.headcount_key === h.key).length,
+  }));
   const hiddenCount = all.filter((n) => !n.costAccess).length;
 
   const wedding = await getCurrentWedding();
@@ -143,6 +191,65 @@ export default async function BudgetPage() {
           )}
         </div>
       </div>
+
+      {(cutTotal > 0 || filter) && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-serif text-[13px] text-ink-soft">
+          {cutTotal > 0 && (
+            <span>
+              Rejected: <span className="tabular-nums line-through decoration-ink/40">{money(cutTotal)}</span>
+              <span className="text-ink-soft/70"> (kept on the boards, never counted)</span>
+            </span>
+          )}
+          {filter && (
+            <span>
+              Showing only <span className="chip chip-sec !py-0.5">{filter}</span>{" "}
+              <Link href="/budget" className="underline underline-offset-2 hover:text-sec">
+                Show everything
+              </Link>
+            </span>
+          )}
+        </p>
+      )}
+
+      {(showSources || headcounts.length > 0 || isCouple) && (
+        <div className="mt-6 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          {showSources ? (
+            <div className="surface px-5 py-4">
+              <p className="font-serif text-[11px] font-medium tracking-[0.08em] text-ink-soft uppercase">By source</p>
+              <ul className="mt-2 divide-y divide-ink/8">
+                {sources.map((r) => {
+                  const on = filter === r.name;
+                  const native = [...r.native.entries()];
+                  const nativeOnly = native.length === 1 && native[0][0] !== "GBP";
+                  return (
+                    <li key={r.name}>
+                      <Link
+                        href={on ? "/budget" : `/budget?source=${encodeURIComponent(r.name)}`}
+                        aria-current={on ? "true" : undefined}
+                        className={`-mx-2 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-cream-deep/50 ${on ? "bg-sec-tint/60" : ""}`}
+                      >
+                        <span className={`min-w-0 flex-1 font-serif text-[14px] ${r.name === NO_SOURCE ? "text-ink-soft" : "text-ink"}`}>{r.name}</span>
+                        <span className="font-serif text-[14px] font-semibold tabular-nums">
+                          {nativeOnly ? exact(native[0][1], native[0][0] as "EUR") : money(r.gbp)}
+                        </span>
+                        <span className="w-full font-reading text-[12px] text-ink-soft">
+                          {r.winners} counted · {r.considering} considering · {r.rejected} rejected
+                          {nativeOnly && ` · ≈ ${money(r.gbp)}`}
+                          {r.cut > 0 && ` · ${money(r.cut)} cut`}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-2 font-reading text-[12px] text-ink-soft/80">Pick a source to see only its lines in the totals and table.</p>
+            </div>
+          ) : (
+            <div className="hidden lg:block" />
+          )}
+          {(headcounts.length > 0 || isCouple) && <Headcounts rows={headcounts} canEdit={isCouple} />}
+        </div>
+      )}
 
       {items.length === 0 ? (
         <EmptyState className="mt-8" title="No categories yet" hint="Costs from options on category pages show up here." />

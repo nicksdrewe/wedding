@@ -11,10 +11,19 @@
 
 export type Range = { min: number; max: number; actual: number | null };
 
+export type OptionStatus = "winner" | "considering" | "rejected";
+
 export type OptionFigure = {
   id: string;
   name: string;
   isWinner: boolean;
+  // winner | considering | rejected (0066). Rejected options are kept on the
+  // board for the record but never counted anywhere.
+  status?: OptionStatus;
+  // Where the line came from ("Château Sentout package"), if recorded.
+  source?: string | null;
+  // The option's own total and currency before conversion to GBP.
+  native?: { amount: number; currency: "GBP" | "EUR" } | null;
   // Total for the option (base + extra cost lines - income), in GBP. Null
   // where nothing has been entered. costsHidden = the viewer may not see it.
   min: number | null;
@@ -87,7 +96,7 @@ function add(a: Range | null, b: Range | null): Range | null {
 
 export function ownRange(options: OptionFigure[], legacy: Range | null): Range | null {
   const priced = options
-    .filter((o) => !o.costsHidden)
+    .filter((o) => !o.costsHidden && o.status !== "rejected")
     .map((o) => {
       const lo = o.min ?? o.max ?? o.actual;
       const hi = o.max ?? o.min ?? o.actual;
@@ -176,7 +185,7 @@ export function buildCategoryTree(inputs: CategoryInput[]): CategoryNode[] {
     const beneath = node.children.reduce<Range | null>((sum, c) => add(sum, c.total), null);
     node.total = add(node.own, beneath) ?? (node.costAccess ? node.legacy : null);
     node.partial = hiddenHere || node.children.some((c) => c.partial);
-    const hasDecision = node.options.length > 0;
+    const hasDecision = node.options.some((o) => o.status !== "rejected");
     node.decisions = (hasDecision ? 1 : 0) + node.children.reduce((s, c) => s + c.decisions, 0);
     node.decided = (hasDecision && node.winners.length > 0 ? 1 : 0) + node.children.reduce((s, c) => s + c.decided, 0);
   };

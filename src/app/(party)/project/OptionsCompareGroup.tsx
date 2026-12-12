@@ -28,6 +28,8 @@ export type CompareOption = {
   // RLS withheld this option's prices from the viewer (lib/options/costs.ts).
   costs_hidden: boolean;
   is_winner: boolean;
+  // Rejected (0066): kept in the comparison for the record, greyed out.
+  rejected?: boolean;
   // First picture of the option, if it has one.
   coverImageUrl?: string | null;
   // Votes and comments (0037) — filled in by the page.
@@ -229,7 +231,7 @@ export function OptionsCompareGroup({ group, showCommsLink = false }: { group: C
           <table className="w-full min-w-[420px] text-left font-serif text-[13px]">
             <tbody>
               {group.options.map((o) => (
-                <tr key={o.id} className="border-t border-ink/8">
+                <tr key={o.id} className={`border-t border-ink/8 ${o.rejected ? "text-ink-soft/70 [&_img]:opacity-50 [&_img]:grayscale" : ""}`}>
                   <td className="px-4 py-3 align-middle">
                     <div className="flex items-center gap-3">
                       {o.coverImageUrl ? (
@@ -241,7 +243,8 @@ export function OptionsCompareGroup({ group, showCommsLink = false }: { group: C
                         </span>
                       )}
                       <div className="min-w-0">
-                        <span className="font-semibold">{o.name}</span>
+                        <span className={`font-semibold ${o.rejected ? "line-through decoration-ink/40" : ""}`}>{o.name}</span>
+                        {o.rejected && <span className="chip ml-2 !text-[10px] tracking-wide uppercase">Rejected</span>}
                         {o.is_winner && <span className="chip ml-2 !bg-accent !text-cream !text-[10px] tracking-wide uppercase">Winner</span>}
                       </div>
                     </div>
@@ -257,12 +260,14 @@ export function OptionsCompareGroup({ group, showCommsLink = false }: { group: C
                   </td>
                   <td className="px-4 py-3 align-middle font-reading text-ink-soft tabular-nums">
                     {!o.costs_hidden && (
+                      <span className={o.rejected ? "line-through decoration-ink/40" : ""}>
                       <CostRange
                         predictedMin={o.predicted_cost_min}
                         predictedMax={o.predicted_cost_max}
                         actual={o.actual_cost}
                         currency={o.currency}
                       />
+                      </span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right align-middle">
@@ -272,7 +277,7 @@ export function OptionsCompareGroup({ group, showCommsLink = false }: { group: C
                         Comms
                       </Link>
                     )}
-                    {!o.is_winner && group.canPickWinner && (
+                    {!o.is_winner && !o.rejected && group.canPickWinner && (
                       <button
                         type="button"
                         disabled={isPending}

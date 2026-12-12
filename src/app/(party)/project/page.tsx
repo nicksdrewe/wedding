@@ -54,7 +54,7 @@ export default async function ProjectPage() {
     supabase
       .from("option_groups")
       .select(
-        `id, title, category_page_id, visible_tag, category_pages(title, slug), page_options(id, name, is_winner, ${OPTION_COVER_EMBED}, ${OPTION_COSTS_EMBED})`
+        `id, title, category_page_id, visible_tag, category_pages(title, slug), page_options(id, name, is_winner, status, ${OPTION_COVER_EMBED}, ${OPTION_COSTS_EMBED})`
       )
       // The stag and hen boards are separate projects: their comparisons never
       // appear here.
@@ -112,6 +112,7 @@ export default async function ProjectPage() {
       id: o.id,
       name: o.name,
       is_winner: o.is_winner,
+      rejected: o.status === "rejected",
       feedback: optionFeedback[o.id],
       coverImageUrl: coverImageOf(o),
       ...readOptionCosts(o),

@@ -56,7 +56,7 @@ export default async function GroomsmenProjectPage() {
     supabase
       .from("option_groups")
       .select(
-        `id, title, category_page_id, category_pages(title, slug), page_options(id, name, is_winner, ${OPTION_COVER_EMBED}, ${OPTION_COSTS_EMBED})`
+        `id, title, category_page_id, category_pages(title, slug), page_options(id, name, is_winner, status, ${OPTION_COVER_EMBED}, ${OPTION_COSTS_EMBED})`
       )
       .eq("visible_tag", "groomsman")
       .is("category_page_id", null)
@@ -98,6 +98,7 @@ export default async function GroomsmenProjectPage() {
       id: o.id,
       name: o.name,
       is_winner: o.is_winner,
+      rejected: o.status === "rejected",
       feedback: optionFeedback[o.id],
       coverImageUrl: coverImageOf(o),
       ...readOptionCosts(o),

@@ -2,10 +2,12 @@ import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/EmptyState";
 import { AddOptionForm } from "./AddOptionForm";
 import { OptionCard, type OptionDetail } from "./OptionCard";
+import { LineItems, type Headcount, type LineItem } from "./LineItems";
+import type { LineStatus } from "@/lib/options/line-items";
 import { categoryPathLabels } from "@/lib/categories/tree";
 import { optionFieldsFor } from "@/lib/options/kinds";
 import type { CostItemRow, CostItemLinkInfo } from "./CostItemsPanel";
-import { OPTION_COSTS_EMBED, readOptionCosts } from "@/lib/options/costs";
+import { readOptionCosts } from "@/lib/options/costs";
 import { getCurrentProfile } from "@/lib/auth/roles";
 import { loadFeedback } from "@/lib/feedback/load";
 
@@ -54,7 +56,7 @@ export async function OptionsBoard({
   const { data } = await supabase
     .from("page_options")
     .select(
-      `id, name, description, web_link, option_date, contact_name, contact_phone, contact_email, latitude, longitude, nights, sleeps, is_winner, page_option_images(id, image_url, sort_order), ${OPTION_COSTS_EMBED}`
+      "id, name, description, web_link, option_date, option_end_date, contact_name, contact_phone, contact_email, latitude, longitude, nights, sleeps, is_winner, status, status_reason, quantity, unit_label, headcount_key, headcount_multiplier, source, source_ref, page_option_images(id, image_url, sort_order), page_option_costs(predicted_cost_min, predicted_cost_max, actual_cost, currency, unit_price)"
     )
     .eq("option_group_id", groupId)
     .order("created_at")
@@ -108,7 +110,50 @@ export async function OptionsBoard({
     }, {});
   }
 
-  const options: OptionDetail[] = (data ?? []).map((o) => ({
+  // Priced lines (a unit price, a quantity or a source: 0066) are listed
+  // compactly; everything else keeps its picture card.
+  const unitPriceOf = (o: { page_option_costs?: unknown }) => {
+    const raw = o.page_option_costs;
+    const c = (Array.isArray(raw) ? raw[0] : raw) as { unit_price?: number | string | null } | null | undefined;
+    return c?.unit_price == null ? null : Number(c.unit_price);
+  };
+  const isLine = (o: { quantity: unknown; source: unknown; page_option_costs?: unknown }) =>
+    o.quantity != null || o.source != null || unitPriceOf(o) != null;
+  const lineRows = (data ?? []).filter(isLine);
+  const cardRows = (data ?? []).filter((o) => !isLine(o));
+
+  const lines: LineItem[] = lineRows.map((o) => {
+    const costs = readOptionCosts(o);
+    return {
+      id: o.id,
+      name: o.name,
+      notes: o.description,
+      status: (o.status ?? (o.is_winner ? "winner" : "considering")) as LineStatus,
+      statusReason: o.status_reason ?? null,
+      quantity: o.quantity == null ? null : Number(o.quantity),
+      unitLabel: o.unit_label ?? null,
+      headcountKey: o.headcount_key ?? null,
+      multiplier: o.headcount_multiplier == null ? 1 : Number(o.headcount_multiplier),
+      source: o.source ?? null,
+      sourceRef: o.source_ref ?? null,
+      optionDate: o.option_date ?? null,
+      optionEndDate: o.option_end_date ?? null,
+      unitPrice: unitPriceOf(o),
+      lineTotal: costs.actual_cost == null ? null : Number(costs.actual_cost),
+      currency: costs.currency,
+      costsHidden: costs.costs_hidden,
+    };
+  });
+
+  // Planner-wide headcounts, and every source already in use (suggestions).
+  const [{ data: headcountRows }, { data: sourceRows }] = await Promise.all([
+    supabase.from("planner_headcounts").select("key, label, value").order("sort_order"),
+    supabase.from("page_options").select("source").not("source", "is", null).limit(1000),
+  ]);
+  const headcounts: Headcount[] = (headcountRows ?? []).map((h) => ({ key: h.key, label: h.label, value: Number(h.value) }));
+  const sources = [...new Set(["Self-sourced", ...(sourceRows ?? []).map((r) => r.source as string)])].sort((a, b) => a.localeCompare(b));
+
+  const options: OptionDetail[] = cardRows.map((o) => ({
     id: o.id,
     name: o.name,
     description: o.description,
@@ -123,6 +168,8 @@ export async function OptionsBoard({
     nights: o.nights,
     sleeps: o.sleeps,
     is_winner: o.is_winner,
+    status: (o.status ?? (o.is_winner ? "winner" : "considering")) as LineStatus,
+    status_reason: o.status_reason ?? null,
     images: (o.page_option_images ?? []).map(
       (img: { id: string; image_url: string; sort_order: number }) => ({
         id: img.id,
@@ -133,8 +180,21 @@ export async function OptionsBoard({
   }));
 
   return (
-    <div className="mt-3">
-      {options.length === 0 ? (
+    <div className="mt-3 flex flex-col gap-4">
+      {(lines.length > 0 || isCouple) && (
+        <LineItems
+          lines={lines}
+          headcounts={headcounts}
+          sources={sources}
+          groupId={groupId}
+          revalidate={revalidate}
+          canEdit={isCouple}
+          canDecide={isRealCouple}
+          canDelete={isRealCouple}
+          showCosts={costAccess}
+        />
+      )}
+      {options.length === 0 && lines.length > 0 ? null : options.length === 0 ? (
         <EmptyState
           title="No options yet"
           hint={
@@ -167,7 +227,7 @@ export async function OptionsBoard({
         </div>
       )}
       {isCouple && (
-        <div className="mt-4">
+        <div>
           <AddOptionForm groupId={groupId} revalidate={revalidate} showCosts={costAccess} fields={optionFieldsFor(optionKind)} />
         </div>
       )}

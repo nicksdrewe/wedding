@@ -45,6 +45,7 @@ export type CategoryCardData = {
     id: string;
     name: string;
     isWinner: boolean;
+    rejected?: boolean;
     coverImageUrl: string | null;
     costsHidden: boolean;
     figure: number | null;
@@ -259,7 +260,7 @@ export function CategoryCard({
               <>
                 <div className="flex flex-col gap-1.5">
                   {list.map((o) => (
-                    <div key={o.id} data-lit={o.isWinner ? "true" : undefined} className={`rounded-lg p-1.5 ${o.isWinner ? "bg-accent/10 ring-1 ring-accent/40" : ""}`}>
+                    <div key={o.id} data-lit={o.isWinner ? "true" : undefined} className={`rounded-lg p-1.5 ${o.isWinner ? "bg-accent/10 ring-1 ring-accent/40" : o.rejected ? "opacity-55" : ""}`}>
                     <div className="flex items-center gap-2">
                       {o.coverImageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -268,7 +269,7 @@ export function CategoryCard({
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1 font-serif text-[12px] font-semibold text-ink">
                           {o.isWinner && <Check className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={3} aria-hidden="true" />}
-                          <span className="truncate">{o.name}</span>
+                          <span className={`truncate ${o.rejected ? "line-through decoration-ink/40" : ""}`}>{o.name}</span>
                         </span>
                         {category.showCost && !o.costsHidden && o.figure != null && (
                           <span className="block font-serif text-[11px] tabular-nums text-ink-soft">
