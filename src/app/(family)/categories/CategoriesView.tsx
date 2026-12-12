@@ -5,6 +5,7 @@ import type { BoardKey } from "@/lib/categories/boards";
 import type { FeedbackData } from "@/lib/feedback/types";
 import { NewCategoryForm } from "./NewCategoryForm";
 import { CategoryCard } from "./CategoryCard";
+import { DragNode, TreeDndProvider } from "./CategoryTreeDnd";
 
 // The family tree of categories (and the grid of ones standing alone), shared
 // by the main Categories page and each stag/hen board's own plans page. Its
@@ -35,6 +36,14 @@ export function CategoriesView({
   const families = roots.filter((r) => r.children.length > 0 || r.hiddenFromMe);
   const singles = roots.filter((r) => r.children.length === 0 && !r.hiddenFromMe);
 
+  // Each category's parent, for drag and drop (no dropping a card inside itself).
+  const parents: Record<string, string | null> = {};
+  const walk = (n: CategoryNode, parent: string | null) => {
+    parents[n.id] = parent;
+    n.children.forEach((c) => walk(c, n.id));
+  };
+  roots.forEach((r) => walk(r, null));
+
   const card = (node: CategoryNode) => (
     <CategoryCard
       category={toCardData(node)}
@@ -54,7 +63,9 @@ export function CategoriesView({
 
   const branch = (node: CategoryNode) => (
     <li key={node.id} data-lit={lit(node)}>
-      <div className={`cat-node ${node.children.length > 0 ? "cat-node--parent" : ""}`}>{card(node)}</div>
+      <DragNode id={node.id} className={`cat-node ${node.children.length > 0 ? "cat-node--parent" : ""}`}>
+        {card(node)}
+      </DragNode>
       {node.children.length > 0 && <ul>{node.children.map(branch)}</ul>}
       {node.hiddenFromMe && <div className="cat-hidden-line" aria-hidden="true" />}
     </li>
@@ -71,7 +82,7 @@ export function CategoriesView({
           hint={canManage ? (emptyHint ?? "Add your first one above.") : "Nothing has been shared with you here yet."}
         />
       ) : (
-        <>
+        <TreeDndProvider enabled={canManage} parents={parents}>
           {families.map((root, i) => (
             <section key={root.id} className="rise mt-8" style={{ "--i": Math.min(i, 6) } as React.CSSProperties}>
               <div className="cat-tree">
@@ -91,13 +102,15 @@ export function CategoriesView({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {singles.map((node, i) => (
                   <div key={node.id} className="rise" data-lit={lit(node)} style={{ "--i": Math.min(i, 8) } as React.CSSProperties}>
-                    <div className="cat-node">{card(node)}</div>
+                    <DragNode id={node.id} className="cat-node">
+                      {card(node)}
+                    </DragNode>
                   </div>
                 ))}
               </div>
             </section>
           )}
-        </>
+        </TreeDndProvider>
       )}
     </>
   );

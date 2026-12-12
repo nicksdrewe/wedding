@@ -306,3 +306,33 @@
   content: none !important;
   display: none !important;
 }
+
+/* ── drag and drop (couple / board admin): CategoryTreeDnd.tsx ── */
+.cat-node[draggable="true"] { cursor: grab; }
+.cat-node[draggable="true"]:active { cursor: grabbing; }
+.cat-node[data-dragging="true"] { opacity: 0.45; }
+.cat-node[data-drop="true"] > .surface {
+  border-color: var(--sec);
+  background: var(--sec-tint);
+  box-shadow: 0 0 0 4px var(--sec-glow);
+  transform: scale(1.02);
+}
+.cat-dnd-hint {
+  margin-top: 1rem;
+  font-family: var(--font-serif);
+  font-size: 12px;
+  color: var(--color-ink-soft);
+}
+@media (hover: none) { .cat-dnd-hint { display: none; } }
+.cat-dnd-top {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  border: 2px dashed color-mix(in srgb, var(--sec) 45%, transparent);
+  border-radius: 14px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  color: var(--sec);
+  transition: background 150ms, border-color 150ms, box-shadow 150ms;
+}
+.cat-dnd-top[data-drop="true"] { border-color: var(--sec); background: var(--sec-tint); box-shadow: 0 0 0 4px var(--sec-glow); }
